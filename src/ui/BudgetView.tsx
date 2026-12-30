@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { findCategory, sectionOf, type Section } from '../core/categories';
 import { formatRange } from '../core/describe';
-import { ledger, totals } from '../core/ledger';
+import { ledger, takeHomeOnly, totals } from '../core/ledger';
 import { resolveScope } from '../core/scope';
 import { occurrences } from '../core/occurrences';
 import { averagePer, ratePer, type Period } from '../core/snapshot';
@@ -37,6 +37,7 @@ export function BudgetView({ store, budget }: { store: Store; budget: Budget }) 
   /** A date in the week, month or year shown under "Actually due". Null follows today. */
   const [showing, setShowing] = useState<IsoDate | null>(null);
   const [view, setView] = useState<'items' | 'charts'>('items');
+  const [fullPay, setFullPay] = useState(true);
   /** The item being edited, or what is being added. */
   const [editing, setEditing] = useState<Item | Adding | null>(null);
   const custom = store.state.value.categories;
@@ -64,7 +65,9 @@ export function BudgetView({ store, budget }: { store: Store; budget: Budget }) 
   const isNew = typeof editing === 'string';
   const sectionOfItem = (item: Item) => sectionOf(findCategory(item.categoryId, item.kind, custom));
   const section = editing === null || isNew ? editing : sectionOfItem(editing);
-  const lines = ledger(budget.items, custom, measure);
+  const allLines = ledger(budget.items, custom, measure);
+  const lines = fullPay ? allLines : takeHomeOnly(allLines);
+  const hasPayDetails = budget.items.some((i) => i.kind === 'income' && i.paycheck);
 
   return (
     <>
@@ -88,6 +91,8 @@ export function BudgetView({ store, budget }: { store: Store; budget: Budget }) 
         averageLeft={totals(ledger(budget.items, custom, averages)).left}
         due={due}
         onMove={setShowing}
+        fullPay={hasPayDetails ? fullPay : null}
+        onFullPay={setFullPay}
       />
       {view === 'charts' && (
         <Charts

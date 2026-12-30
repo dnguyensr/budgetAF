@@ -1,0 +1,80 @@
+{
+  "app": "budgetaf",
+  "version": 1,
+  "budgets": [
+    {
+      "id": "b1",
+      "name": "Home",
+      "scope": {
+        "length": "year",
+        "start": "2026-11-01",
+        "include": "all"
+      },
+      "items": [
+        {
+          "id": "i1",
+          "name": "Pay",
+          "kind": "income",
+          "categoryId": "paycheck",
+          "schedule": {
+            "type": "every",
+            "unit": "week",
+            "interval": 2,
+            "start": "2026-11-06",
+            "amount": 200000
+          },
+          "paycheck": {
+            "deductions": [
+              {
+                "name": "Health insurance",
+                "type": "insurance-pre",
+                "amount": 9000
+              },
+              {
+                "name": "Life or disability insurance",
+                "type": "insurance-post",
+                "amount": 1200
+              }
+            ],
+            "match": 15000
+          }
+        },
+        {
+          "id": "i2",
+          "name": "House",
+          "kind": "expense",
+          "categoryId": "c1",
+          "schedule": {
+            "type": "every",
+            "unit": "month",
+            "interval": 1,
+            "start": "2026-11-01",
+            "amount": 50000
+          }
+        },
+        {
+          "id": "i3",
+          "name": "Index fund",
+          "kind": "expense",
+          "categoryId": "investments",
+          "schedule": {
+            "type": "every",
+            "unit": "month",
+            "interval": 1,
+            "start": "2026-11-01",
+            "amount": 20000
+          }
+        }
+      ]
+    }
+  ],
+  "activeBudgetId": "b1",
+  "categories": [
+    {
+      "id": "c1",
+      "name": "House fund",
+      "kind": "expense",
+      "saves": true
+    }
+  ]
+}

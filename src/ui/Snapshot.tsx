@@ -38,13 +38,19 @@ interface Props {
   /** The dates shown under "Actually due". Null when the budget has none that count. */
   due: DueWindow | null;
   onMove: (date: IsoDate) => void;
+  /**
+   * Whether pay counts in full, with what never reaches the bank account, or as take-home pay
+   * only. Null when the budget has no paycheck details, so there is nothing to choose.
+   */
+  fullPay: boolean | null;
+  onFullPay: (full: boolean) => void;
 }
 
 const isShort = (left: number) => Math.round(left / 100) < 0;
 
 /** The budget's average week, month or year, or what is really due in one. */
 export function Snapshot(props: Props) {
-  const { mode, onMode, window, onWindow, totals, averageLeft, due, onMove } = props;
+  const { mode, onMode, window, onWindow, totals, averageLeft, due, onMove, fullPay } = props;
   const average = mode === 'average';
   return (
     <section class="panel" aria-label="Snapshot">
@@ -57,12 +63,22 @@ export function Snapshot(props: Props) {
       />
       {!average && due && <Dates due={due} onMove={onMove} />}
       {average || due ? (
-        <Numbers totals={totals} />
+        <Numbers totals={totals} takeHome={fullPay === false} />
       ) : (
         <p>
           Nothing counts right now: this budget's dates and its “Count” choice leave no days. Change
           either one under Edit budget.
         </p>
+      )}
+      {fullPay !== null && (
+        <label class="check">
+          <input
+            type="checkbox"
+            checked={fullPay}
+            onChange={(e) => props.onFullPay(e.currentTarget.checked)}
+          />
+          Include paycheck deductions and employer match
+        </label>
       )}
       {average && <p class="hint">Average per {window}, based on how often each item happens.</p>}
       {!average &&
@@ -102,7 +118,7 @@ function Dates({ due, onMove }: { due: DueWindow; onMove: (date: IsoDate) => voi
   );
 }
 
-function Numbers({ totals }: { totals: Totals }) {
+function Numbers({ totals, takeHome }: { totals: Totals; takeHome: boolean }) {
   const { income, taxes, spending, saved, left, beforePay, match } = totals;
   const short = isShort(left);
   return (
@@ -141,7 +157,7 @@ function Numbers({ totals }: { totals: Totals }) {
       )}
       {saved > 0 && income > 0 && (
         <p class="hint">
-          You save {formatShare(saved / income)} of your income
+          You save {formatShare(saved / income)} of your {takeHome ? 'take-home pay' : 'income'}
           {match > 0 &&
             income > match &&
             ` (${formatShare((saved - match) / (income - match))} without the employer match)`}

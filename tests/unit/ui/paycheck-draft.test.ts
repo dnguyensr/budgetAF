@@ -35,6 +35,15 @@ describe('deductionRows', () => {
   });
 });
 
+it('recognizes insurance that was saved as an "other" cost', () => {
+  const rows = deductionRows([{ name: 'Health insurance', type: 'other-pre', amount: 900 }]);
+  expect(rows).toHaveLength(usual.length);
+  expect(rows.find((r) => r.name === 'Health insurance')).toMatchObject({
+    type: 'insurance-pre',
+    amount: '9.00',
+  });
+});
+
 it('adds up all lines or one group, unless one cannot be read', () => {
   const rows = deductionRows([tax('City', 100), { name: 'Gym', type: 'other-post', amount: 50 }]);
   expect([sumRows(rows), sumRows(rows, 'tax'), sumRows(rows, 'pre')]).toEqual([150, 100, 0]);

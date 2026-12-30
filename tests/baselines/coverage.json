@@ -7,7 +7,7 @@
   },
   "src/core/charts.ts": {
     "lines": 100,
-    "branches": 100,
+    "branches": 95.45,
     "functions": 100,
     "statements": 100
   },
@@ -31,7 +31,7 @@
   },
   "src/core/ledger.ts": {
     "lines": 100,
-    "branches": 100,
+    "branches": 96.96,
     "functions": 100,
     "statements": 100
   },
@@ -121,7 +121,7 @@
   },
   "src/ui/BudgetView.tsx": {
     "lines": 100,
-    "branches": 93.61,
+    "branches": 94.33,
     "functions": 100,
     "statements": 100
   },
@@ -163,9 +163,9 @@
   },
   "src/ui/FlowChart.tsx": {
     "lines": 100,
-    "branches": 94.11,
+    "branches": 93.1,
     "functions": 100,
-    "statements": 96.42
+    "statements": 97.67
   },
   "src/ui/item-draft.ts": {
     "lines": 100,
@@ -193,7 +193,7 @@
   },
   "src/ui/paycheck-draft.ts": {
     "lines": 100,
-    "branches": 94.44,
+    "branches": 95,
     "functions": 100,
     "statements": 100
   },

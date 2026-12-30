@@ -19,9 +19,9 @@ export const RETIREMENT = { name: 'Retirement', type: 'retirement-pre' } as cons
 /** Saved paychecks are matched to these by name, so renaming one turns it into an added line. */
 const USUAL: { name: string; type: DeductionType; hint?: string }[] = [
   { ...RETIREMENT, hint: '401(k), 403(b)' },
-  { name: 'Health insurance', type: 'other-pre' },
-  { name: 'Dental insurance', type: 'other-pre' },
-  { name: 'Vision insurance', type: 'other-pre' },
+  { name: 'Health insurance', type: 'insurance-pre' },
+  { name: 'Dental insurance', type: 'insurance-pre' },
+  { name: 'Vision insurance', type: 'insurance-pre' },
   { name: 'Health savings', type: 'hsa', hint: 'HSA' },
   { name: 'Flexible spending', type: 'other-pre', hint: 'FSA' },
   { name: 'Federal income tax', type: 'tax' },
@@ -31,7 +31,7 @@ const USUAL: { name: string; type: DeductionType; hint?: string }[] = [
   { name: 'Local income tax', type: 'tax' },
   { name: 'State disability or paid leave', type: 'tax' },
   { name: 'Roth retirement', type: 'retirement-post', hint: 'Roth 401(k), 403(b)' },
-  { name: 'Life or disability insurance', type: 'other-post' },
+  { name: 'Life or disability insurance', type: 'insurance-post' },
   { name: 'Union dues', type: 'other-post' },
 ];
 
@@ -47,7 +47,8 @@ export const PAY_GROUPS: {
     title: 'Before-tax deductions',
     add: 'Add a before-tax deduction',
     types: [
-      { id: 'other-pre', label: 'Insurance or other cost' },
+      { id: 'other-pre', label: 'Other cost' },
+      { id: 'insurance-pre', label: 'Insurance' },
       { id: 'retirement-pre', label: 'Retirement' },
       { id: 'hsa', label: 'Health savings (HSA)' },
     ],
@@ -63,7 +64,8 @@ export const PAY_GROUPS: {
     title: 'After-tax deductions',
     add: 'Add an after-tax deduction',
     types: [
-      { id: 'other-post', label: 'Insurance or other cost' },
+      { id: 'other-post', label: 'Other cost' },
+      { id: 'insurance-post', label: 'Insurance' },
       { id: 'retirement-post', label: 'Retirement (Roth)' },
     ],
   },
@@ -82,11 +84,16 @@ export const amountText = (cents: Cents) => formatExact(cents).replace('$', '');
 /** An optional amount: blank is zero, null is a mistake. */
 export const optionalAmount = (text: string) => (text.trim() ? parseAmount(text) : 0);
 
+/** Insurance used to be saved as an "other" cost. */
+function sameType(saved: DeductionType, usual: DeductionType): boolean {
+  return saved === usual || saved === usual.replace('insurance', 'other');
+}
+
 /** The usual lines, filled in where a deduction matches, then any others. */
 export function deductionRows(deductions: readonly Deduction[]): DeductionDraft[] {
   const others = [...deductions];
   const usual = USUAL.map(({ name, type }): DeductionDraft => {
-    const at = others.findIndex((d) => d.name === name && d.type === type);
+    const at = others.findIndex((d) => d.name === name && sameType(d.type, type));
     const [found] = at < 0 ? [] : others.splice(at, 1);
     return { name, type, amount: found ? amountText(found.amount) : '', usual: true };
   });

@@ -93,6 +93,8 @@ const PaycheckSchema = z.object({
           'retirement-pre',
           'retirement-post',
           'hsa',
+          'insurance-pre',
+          'insurance-post',
           'other-pre',
           'other-post',
         ]),

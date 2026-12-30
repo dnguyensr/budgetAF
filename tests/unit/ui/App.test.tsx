@@ -686,6 +686,30 @@ it('changes an amount from a date', () => {
   expect(total('spending')).toBe('$2,000');
 });
 
+it('can count take-home pay only, in the totals and the charts', () => {
+  const paycheck = {
+    deductions: [
+      { name: 'Federal income tax', type: 'tax' as const, amount: 50000 },
+      { name: 'Health insurance', type: 'insurance-pre' as const, amount: 10000 },
+    ],
+    match: 10000,
+  };
+  show([budgetOf([{ ...pay, paycheck }, rent(), rent({ id: 's', categoryId: 'savings' })])]);
+  fireEvent.click(screen.getByLabelText('Charts'));
+  const include = 'Include paycheck deductions and employer match';
+  expect(screen.getByRole('row', { name: /Take-home pay Reaches you \$4,333/ })).toBeTruthy();
+  expect(button(/Show Taxes/)).toBeTruthy();
+  const left = total('left');
+  fireEvent.click(screen.getByLabelText(include));
+  expect([total('income'), total('left')]).toEqual(['$4,333', left]);
+  expect(screen.queryByTestId('total-taxes')).toBeNull();
+  expect(screen.getByText(/of your take-home pay/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Show (Taxes|Insurance|Investments)/ })).toBeNull();
+  expect(screen.queryByRole('row', { name: /Take-home pay/ })).toBeNull();
+  fireEvent.click(screen.getByLabelText(include));
+  expect(button(/Show Insurance/)).toBeTruthy();
+});
+
 describe('payment plans', () => {
   const payments = () =>
     [1, 2, 3, 4].map((n) => screen.queryByTestId(`payment-${n}`)?.textContent ?? null);

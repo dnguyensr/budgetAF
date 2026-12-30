@@ -18,6 +18,11 @@ test('a full paycheck: enter it, reload, and go back to take-home pay', async ({
   await expect(page.getByTestId('total-taxes')).toHaveText('$700');
   await expect(page.getByTestId('total-saved')).toHaveText('$750');
 
+  const include = page.getByLabel('Include paycheck deductions and employer match');
+  await include.uncheck();
+  await expectTotals(page, '$3,800', '$0', '$3,800');
+  await include.check();
+
   await page.getByRole('button', { name: 'Edit Paycheck' }).click();
   await form.getByRole('button', { name: 'Enter only take-home pay instead' }).click();
   await expect(form.getByLabel('Take-home amount ($)')).toHaveValue('3,800.00');
@@ -68,4 +73,35 @@ test('charts fit a small phone, even with long names and big numbers', async ({ 
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('labels around take-home pay stay apart on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await startBudget(page);
+  await page.getByRole('button', { name: 'Add full paycheck' }).click();
+  const form = page.getByRole('dialog');
+  await form.getByLabel('Gross pay ($)').fill('5000');
+  await form.getByLabel('Federal income tax').fill('700');
+  await form.getByLabel(/^Employer match/).fill('250');
+  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await addItem(page, 'expense', { name: 'Bus', amount: '90', category: 'Transportation' });
+  await page.getByText('Charts', { exact: true }).click();
+
+  const takeHome = await page.locator('.flow-take-home-label').boundingBox();
+  if (!takeHome) throw new Error('Take-home pay has no label');
+  const labels = page.locator('.flow-label');
+  await expect(labels.filter({ hasText: 'Employer match' })).toBeVisible();
+  for (const label of await labels.all()) {
+    const box = await label.boundingBox();
+    if (!box) throw new Error('A label is not visible');
+    const apart =
+      box.x + box.width <= takeHome.x ||
+      takeHome.x + takeHome.width <= box.x ||
+      box.y + box.height <= takeHome.y ||
+      takeHome.y + takeHome.height <= box.y;
+    expect(apart, await label.innerText()).toBe(true);
+  }
+  // One line for the name, one for the amount.
+  const name = await labels.filter({ hasText: 'Transportation' }).boundingBox();
+  expect(name?.height).toBeLessThan(45);
 });

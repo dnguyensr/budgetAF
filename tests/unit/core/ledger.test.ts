@@ -2,7 +2,14 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { flow, formatShare, ringPath, slices, COLORS } from '../../../src/core/charts';
-import { byCategory, byLabel, ledger, totals, type Part } from '../../../src/core/ledger';
+import {
+  byCategory,
+  byLabel,
+  ledger,
+  takeHomeOnly,
+  totals,
+  type Part,
+} from '../../../src/core/ledger';
 import type { DeductionType, Item, Paycheck } from '../../../src/core/types';
 import { rent } from '../helpers';
 
@@ -40,12 +47,37 @@ describe('ledger and totals', () => {
     ['retirement-pre', 'saved', 'Investments'],
     ['retirement-post', 'saved', 'Investments'],
     ['hsa', 'saved', 'Savings'],
-    ['other-pre', 'spending', 'From paycheck'],
-    ['other-post', 'spending', 'From paycheck'],
+    ['insurance-pre', 'spending', 'Insurance'],
+    ['insurance-post', 'spending', 'Insurance'],
+    ['other-pre', 'spending', 'Other deductions'],
+    ['other-post', 'spending', 'Other deductions'],
   ])('counts a %s deduction as %s', (type, group, category) => {
     const all = lines(pay(10000, { deductions: [{ name: 'x', type, amount: 500 }] }));
     expect(totals(all)).toMatchObject({ income: 10500, [group]: 500, left: 10000, beforePay: 500 });
     expect(byCategory(all).at(-1)?.name).toBe(category);
+  });
+
+  it('puts insurance from a paycheck with the rest, even if saved as "other"', () => {
+    const deductions = [
+      { name: 'Vision insurance', type: 'other-pre' as const, amount: 5 },
+      { name: 'Dental', type: 'insurance-pre' as const, amount: 10 },
+    ];
+    const all = lines(pay(100, { deductions }), cost('car', 'insurance', 50));
+    expect(byCategory(all).find((p) => p.id === 'insurance')?.amount).toBe(65);
+  });
+
+  it('take-home only: nothing from before payday, and the same left over', () => {
+    const deductions = [{ name: 'x', type: 'tax' as const, amount: 300 }];
+    const all = lines(pay(1000, { deductions, match: 50 }), cost('a', 'housing', 400));
+    expect(totals(takeHomeOnly(all))).toEqual({
+      income: 1000,
+      taxes: 0,
+      spending: 400,
+      saved: 0,
+      left: 600,
+      beforePay: 0,
+      match: 0,
+    });
   });
 
   it('counts an employer match as income and as investments', () => {
@@ -128,6 +160,38 @@ describe('flow', () => {
     });
   });
 
+  it('shows take-home pay between what is taken out and what it pays for', () => {
+    const item = pay(1000, {
+      deductions: [
+        { name: 'Tax', type: 'tax', amount: 300 },
+        { name: 'Health', type: 'insurance-pre', amount: 100 },
+      ],
+      match: 50,
+    });
+    const chart = flow(lines(item, cost('h', 'housing', 600), cost('c', 'insurance', 80)));
+    expect(chart?.targets.map((t) => t.name)).toEqual([
+      'Taxes',
+      'Insurance',
+      'Investments',
+      'Housing',
+      'Left over',
+    ]);
+    expect(chart?.takeHome?.amount).toBe(1000);
+    const from = (stage: string) =>
+      chart?.bands.filter((b) => b.stage === stage).map((b) => [b.node?.name, b.amount]);
+    expect(from('out')).toEqual([
+      ['Taxes', 300],
+      ['Insurance', 100],
+      ['Investments', 50],
+    ]);
+    expect(from('after')).toEqual([
+      ['Insurance', 80],
+      ['Housing', 600],
+      ['Left over', 320],
+    ]);
+    expect(flow(lines(pay(1000)))?.takeHome).toBeNull();
+  });
+
   it('adds a source for a shortfall, and ignores rounding errors', () => {
     const short = flow(lines(pay(100), cost('h', 'housing', 300)));
     expect(short?.sources.map((s) => [s.name, s.amount])).toEqual([
@@ -170,12 +234,17 @@ it('money in equals money out, in every chart, for any budget', () => {
     );
   const sum = (nodes: { amount: number }[]) => nodes.reduce((total, n) => total + n.amount, 0);
   fc.assert(
-    fc.property(fc.array(item, { maxLength: 30 }), (items) => {
+    fc.property(fc.array(item, { maxLength: 30 }), (list) => {
+      const items = list.map((i, n) => ({ ...i, id: `i${n}` }));
       const all = ledger(items, custom, once);
       const t = totals(all);
       const takeHome = sum(items.filter((i) => i.kind === 'income').map(once));
       const spent = sum(items.filter((i) => i.kind === 'expense').map(once));
       expect(t.left).toBe(takeHome - spent);
+
+      const net = totals(takeHomeOnly(all));
+      expect(net.left).toBe(t.left);
+      expect(net.income).toBe(takeHome);
 
       const out = byCategory(all.filter((l) => l.group !== 'income'));
       const pie = slices(out);
@@ -185,11 +254,21 @@ it('money in equals money out, in every chart, for any budget', () => {
       const chart = flow(all);
       if (!chart) return;
       expect(sum(chart.sources)).toBe(sum(chart.targets));
+      // Every bar passes on exactly what it gets, and no band leaves the drawing.
+      const at = (...stages: string[]) => sum(chart.bands.filter((b) => stages.includes(b.stage)));
+      expect(at('in')).toBeCloseTo(at('out', 'net'), -1);
+      expect(at('net')).toBeCloseTo(at('after'), -1);
+      for (const b of chart.bands) {
+        for (const y of [b.from, b.to]) {
+          expect(y - b.size / 2).toBeGreaterThan(-0.01);
+          expect(y + b.size / 2).toBeLessThan(chart.height + 0.01);
+        }
+      }
       expect(sum(chart.sources)).toBe(t.income + Math.max(0, -t.left));
       for (const nodes of [chart.sources, chart.targets]) {
         // Labels never overlap or leave the drawing.
-        nodes.forEach((n, i) => expect(n.y - (nodes[i - 1]?.y ?? -23)).toBeGreaterThan(45));
-        expect(nodes.at(-1)?.y).toBeLessThanOrEqual(chart.height - 23);
+        nodes.forEach((n, i) => expect(n.y - (nodes[i - 1]?.y ?? -27)).toBeGreaterThan(53));
+        expect(nodes.at(-1)?.y).toBeLessThanOrEqual(chart.height - 27);
       }
     }),
   );
