@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** Schedules and dates in words. */
 import { dayNumber } from './dates';
-import type { IsoDate, Schedule } from './types';
+import type { DateRange, IsoDate, Schedule } from './types';
 
 const longDate = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
@@ -13,6 +13,11 @@ const longDate = new Intl.DateTimeFormat('en-US', {
 /** "Jan 15, 2027" */
 export function formatDate(date: IsoDate): string {
   return longDate.format(new Date(dayNumber(date) * 86_400_000));
+}
+
+/** "Nov 1, 2026 to Nov 30, 2026", or one date for a single day. */
+export function formatRange({ from, to }: DateRange): string {
+  return from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`;
 }
 
 export function ordinal(n: number): string {

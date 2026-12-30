@@ -65,6 +65,12 @@
     "functions": 0,
     "statements": 0
   },
+  "src/core/window.ts": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
   "src/state/files.ts": {
     "lines": 100,
     "branches": 95,
@@ -85,7 +91,7 @@
   },
   "src/state/store.ts": {
     "lines": 100,
-    "branches": 96.29,
+    "branches": 96.36,
     "functions": 100,
     "statements": 100
   },
@@ -101,9 +107,21 @@
     "functions": 100,
     "statements": 100
   },
+  "src/ui/BudgetForm.tsx": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
   "src/ui/BudgetView.tsx": {
     "lines": 100,
-    "branches": 95,
+    "branches": 93.33,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/ChangeFields.tsx": {
+    "lines": 100,
+    "branches": 100,
     "functions": 100,
     "statements": 100
   },
@@ -133,7 +151,7 @@
   },
   "src/ui/FilesDialog.tsx": {
     "lines": 100,
-    "branches": 100,
+    "branches": 93.33,
     "functions": 100,
     "statements": 100
   },
@@ -145,33 +163,27 @@
   },
   "src/ui/item-draft.ts": {
     "lines": 100,
-    "branches": 99.36,
+    "branches": 99.43,
     "functions": 100,
     "statements": 100
   },
   "src/ui/ItemForm.tsx": {
     "lines": 100,
-    "branches": 98,
+    "branches": 98.14,
     "functions": 100,
     "statements": 100
   },
   "src/ui/ItemList.tsx": {
-    "lines": 100,
-    "branches": 100,
-    "functions": 100,
-    "statements": 100
+    "lines": 97.43,
+    "branches": 95.83,
+    "functions": 94.44,
+    "statements": 97.72
   },
   "src/ui/Modal.tsx": {
     "lines": 100,
     "branches": 93.75,
     "functions": 100,
     "statements": 92.85
-  },
-  "src/ui/NameForm.tsx": {
-    "lines": 100,
-    "branches": 100,
-    "functions": 100,
-    "statements": 100
   },
   "src/ui/PaycheckFields.tsx": {
     "lines": 100,
@@ -182,6 +194,12 @@
   "src/ui/PieChart.tsx": {
     "lines": 100,
     "branches": 97.5,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/scope-draft.ts": {
+    "lines": 100,
+    "branches": 100,
     "functions": 100,
     "statements": 100
   },

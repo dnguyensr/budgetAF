@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useState } from 'preact/hooks';
+import { defaultScope } from '../core/scope';
 import type { Budget } from '../core/types';
 import { MAX_BUDGETS } from '../state/schema';
 import type { Store } from '../state/store';
+import { BudgetForm } from './BudgetForm';
 import { FilesDialog } from './FilesDialog';
 import { Modal } from './Modal';
-import { NameForm } from './NameForm';
 
-/** Choosing between budgets, and creating, renaming, copying and deleting them. */
+/** Choosing between budgets, and creating, editing, copying and deleting them. */
 export function BudgetBar({ store, budget }: { store: Store; budget: Budget }) {
-  const [dialog, setDialog] = useState<'new' | 'rename' | 'files' | null>(null);
+  const [dialog, setDialog] = useState<'new' | 'edit' | 'files' | null>(null);
   const { budgets } = store.state.value;
   const full = budgets.length >= MAX_BUDGETS;
   const close = () => setDialog(null);
@@ -41,8 +42,8 @@ export function BudgetBar({ store, budget }: { store: Store; budget: Budget }) {
         >
           New budget
         </button>
-        <button type="button" class="btn btn-small" onClick={() => setDialog('rename')}>
-          Rename
+        <button type="button" class="btn btn-small" onClick={() => setDialog('edit')}>
+          Edit budget
         </button>
         <button
           type="button"
@@ -64,18 +65,19 @@ export function BudgetBar({ store, budget }: { store: Store; budget: Budget }) {
         </button>
       </div>
       <Modal
-        open={dialog === 'new' || dialog === 'rename'}
+        open={dialog === 'new' || dialog === 'edit'}
         onClose={close}
-        title={dialog === 'rename' ? 'Rename budget' : 'New budget'}
+        title={dialog === 'edit' ? 'Edit budget' : 'New budget'}
         titleId="budget-dialog-title"
       >
-        <NameForm
-          label="Budget name"
-          initial={dialog === 'rename' ? budget.name : ''}
-          submit={dialog === 'rename' ? 'Save name' : 'Create budget'}
-          onSubmit={(name) => {
-            if (dialog === 'rename') store.renameBudget(budget.id, name);
-            else store.createBudget(name);
+        <BudgetForm
+          name={dialog === 'edit' ? budget.name : ''}
+          scope={dialog === 'edit' ? budget.scope : defaultScope(store.today.value)}
+          today={store.today.value}
+          submit={dialog === 'edit' ? 'Save changes' : 'Create budget'}
+          onSubmit={(name, scope) => {
+            if (dialog === 'edit') store.editBudget(budget.id, name, scope);
+            else store.createBudget(name, scope);
             close();
           }}
         />

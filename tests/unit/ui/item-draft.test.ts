@@ -144,6 +144,9 @@ it('never accepts something that could not be loaded again', () => {
       }),
       { maxLength: 4 },
     ),
+    changes: fc.array(fc.record({ from: date, amount: fc.constantFrom('', '10', '2.50') }), {
+      maxLength: 3,
+    }),
   });
   let accepted = 0;
   fc.assert(
@@ -158,6 +161,38 @@ it('never accepts something that could not be loaded again', () => {
   );
   // Guards the test itself: it proves nothing if every draft was refused.
   expect(accepted).toBeGreaterThan(50);
+});
+
+describe('amount changes', () => {
+  const later = (from: string, amount: string) => ({ from, amount });
+
+  it('are saved oldest first, without blank rows', () => {
+    const changes = [later('2027-06-01', '2,000'), later('', ' '), later('2027-01-01', '1900')];
+    expect(read({ changes }).item.schedule).toMatchObject({
+      amount: 180000,
+      changes: [
+        { from: '2027-01-01', amount: 190000 },
+        { from: '2027-06-01', amount: 200000 },
+      ],
+    });
+    expect(read({}).item.schedule).not.toHaveProperty('changes');
+    expect(read({ changes, frequency: 'once' }).item.schedule).not.toHaveProperty('changes');
+  });
+
+  it('explain what is wrong', () => {
+    const changes = [
+      later('', '5'),
+      later(TODAY, '5'),
+      later('2027-01-01', ''),
+      later('2027-01-01', '5'),
+    ];
+    expect(readDraft(draft({ changes }), []).errors).toEqual({
+      'changeDate-0': 'Enter a date.',
+      'changeDate-1': 'Pick a date after the first date.',
+      'changeAmount-2': 'Enter an amount above zero.',
+      'changeDate-3': 'Another change has this date.',
+    });
+  });
 });
 
 describe('paycheck details', () => {

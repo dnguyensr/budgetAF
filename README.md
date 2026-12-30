@@ -4,7 +4,7 @@
 
 A private monthly budget that runs entirely in your browser.
 
-**Status:** early development, not published yet.
+**Status:** early development. Try it at <https://dnguyensr.github.io/budgetAF/>.
 
 ## What it does
 
@@ -13,6 +13,9 @@ A private monthly budget that runs entirely in your browser.
 - Count savings and investments as money kept, not spent.
 - Optionally add what comes out of a paycheck before payday: retirement, an employer match, or a full pay stub. The app never calculates taxes.
 - See where the money goes in a pie chart you can open category by category, and in a flow chart from income to spending, savings and what's left.
+- Switch from averages to what's actually due in any week, month or year of the budget.
+- Cover a week, a month, a year, several years or your own dates, and count everything, only from today on, or only the past.
+- Plan a raise or a price increase: give an item a new amount from a date.
 - Group items by category, including your own. Pause items, set an end date, and undo deletions.
 - Keep several budgets, and duplicate one to try out a change.
 - Back up everything to a file, or export one budget, and import it in another browser. Export averages or dated payments to a spreadsheet (CSV).
@@ -52,7 +55,9 @@ npm run dev                # start the dev server at http://localhost:5173/budge
 
 ## Deployment
 
-CI can publish `main` to GitHub Pages once the tests pass. It is off by default. To turn it on, set **Settings → Pages → Source** to **GitHub Actions**, and add a repository variable `DEPLOY_PAGES` with the value `true`.
+CI can publish `main` to GitHub Pages once the tests pass. It is off by default. To turn it on, set **Settings → Pages → Source** to **GitHub Actions**, and add a repository variable `DEPLOY_PAGES` with the value `true` under **Settings → Secrets and variables → Actions → Variables → Repository variables**.
+
+A variable on the `github-pages` environment doesn't work: the deploy job would be skipped, because GitHub decides whether to run it before loading the environment.
 
 ## License
 

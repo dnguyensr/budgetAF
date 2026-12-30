@@ -236,9 +236,9 @@ describe('several budgets', () => {
     expect(screen.getByRole('heading', { name: 'Trip' })).toBeTruthy();
     choose('Budget', 'home');
     expect(screen.getByRole('heading', { name: 'Home' })).toBeTruthy();
-    click('Rename');
+    click('Edit budget');
     type('Budget name', 'House');
-    click('Save name');
+    click('Save changes');
     click('Duplicate');
     expect(screen.getByRole('heading', { name: 'House (copy)' })).toBeTruthy();
     expect(total('spending')).toBe('$1,800');
@@ -568,4 +568,105 @@ describe('charts', () => {
     fireEvent.click(band('Housing'));
     expect(button(/Edit Rent/)).toBeTruthy();
   });
+});
+
+describe('actually due', () => {
+  const due = () => fireEvent.click(screen.getByLabelText('Actually due'));
+  const dates = () => screen.getByTestId('due-dates').textContent;
+
+  it('counts real dates, and says when that differs from the average', () => {
+    const trip = rent({
+      id: 't',
+      name: 'Flight',
+      schedule: { type: 'once', date: '2026-12-20', amount: 40000 },
+    });
+    const old = rent({ id: 'o', name: 'Old', paused: true });
+    show([budgetOf([pay, rent(), trip, old])]);
+    due();
+    expect(dates()).toBe('Nov 1, 2026 to Nov 30, 2026');
+    expect([total('income'), total('spending'), total('left')]).toEqual([
+      '$4,000',
+      '$1,800',
+      '$2,200',
+    ]);
+    expect(screen.getByText(/An average month leaves \$2,533/)).toBeTruthy();
+    expect(screen.getByText('Due Nov 6, 2026; Nov 20, 2026')).toBeTruthy();
+    expect(within(screen.getByTestId('item-Flight')).getByText('Nothing due')).toBeTruthy();
+    expect(within(screen.getByTestId('item-Old')).getByText('Paused')).toBeTruthy();
+    expect((button('Earlier') as HTMLButtonElement).disabled).toBe(true);
+    click('Later');
+    expect(dates()).toBe('Dec 1, 2026 to Dec 31, 2026');
+    expect(total('spending')).toBe('$2,200');
+    fireEvent.click(screen.getByLabelText('All dates'));
+    expect(total('income')).toBe('$52,000');
+    expect(screen.getByText(/and 23 more/)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Average'));
+    expect(total('left')).toBe('$2,533');
+  });
+
+  it('counts only from today on, or explains why nothing counts', () => {
+    const scope = { length: 'month', start: '2026-11-01', include: 'future' } as const;
+    show([budgetOf([pay, rent()], { scope })]);
+    expect(screen.getByText(/Counting Nov 8, 2026 to Nov 30, 2026 \(from today on\)/)).toBeTruthy();
+    due();
+    expect([total('income'), total('spending')]).toEqual(['$2,000', '$0']);
+    expect(screen.queryByText(/An average month/)).toBeNull();
+    click('Edit budget');
+    choose('Count', 'past');
+    click('Save changes');
+    expect(screen.getByText(/\(before today\)/)).toBeTruthy();
+    expect([total('income'), total('spending')]).toEqual(['$2,000', '$1,800']);
+    click('Edit budget');
+    choose('Starts', 'next');
+    click('Save changes');
+    expect(screen.getByText(/Nothing counts right now/)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Charts'));
+    expect(screen.getByText('Nothing is due in these dates.')).toBeTruthy();
+  });
+
+  it('compares with an average that is short', () => {
+    show([budgetOf([rent({ schedule: { ...rent().schedule, interval: 2 } as never })])]);
+    due();
+    expect(screen.getByText(/An average month is short by \$900/)).toBeTruthy();
+  });
+});
+
+describe('budget dates', () => {
+  it('creates a budget for several years, or for chosen dates', () => {
+    show([budgetOf([])]);
+    click('New budget');
+    type('Budget name', 'Plan');
+    choose('Covers', 'multiYear');
+    choose('How many years', '3');
+    click('Create budget');
+    expect(screen.getByText('Nov 1, 2026 to Oct 31, 2029')).toBeTruthy();
+    click('Edit budget');
+    choose('Covers', 'custom');
+    type('First date', '2026-12-01');
+    type('Last date', '2026-11-01');
+    click('Save changes');
+    expect(document.activeElement).toBe(screen.getByLabelText('Last date'));
+    type('Last date', '2026-12-01');
+    click('Save changes');
+    expect(screen.getByText('Dec 1, 2026')).toBeTruthy();
+  });
+});
+
+it('changes an amount from a date', () => {
+  show([budgetOf([rent()])]);
+  click('Edit Rent');
+  click('Add a change');
+  click('Add a change');
+  type('Date of change 1', '2026-11-01');
+  type('Amount after change 1 ($)', '2000');
+  click('Remove change 2');
+  click('Save changes');
+  expect(screen.getByText('Pick a date after the first date.')).toBeTruthy();
+  type('Date of change 1', '2026-12-01');
+  click('Save changes');
+  expect(screen.getByText('$2,000.00 from Dec 1, 2026')).toBeTruthy();
+  expect(total('spending')).toBe('$1,800');
+  fireEvent.click(screen.getByLabelText('Actually due'));
+  click('Later');
+  expect(total('spending')).toBe('$2,000');
 });

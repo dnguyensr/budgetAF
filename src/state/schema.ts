@@ -18,7 +18,7 @@ export const MAX_INTERVAL = 120;
 export const MAX_BUDGETS = 50;
 export const MAX_ITEMS = 500;
 export const MAX_DEDUCTIONS = 30;
-const MAX_CHANGES = 100;
+export const MAX_CHANGES = 100;
 
 const Id = z.string().check(z.regex(/^[a-z0-9-]{1,64}$/));
 const DateText = z.string().check(z.refine(isIsoDate, 'not a date'));

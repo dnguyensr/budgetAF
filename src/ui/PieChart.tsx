@@ -3,13 +3,13 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatShare, ringPath, slices } from '../core/charts';
 import { byCategory, byLabel, type Line } from '../core/ledger';
 import { formatDollars } from '../core/money';
-import type { Period } from '../core/snapshot';
 import { fill } from './chart-colors';
 
 interface Props {
   /** Money out only. */
   lines: readonly Line[];
-  period: Period;
+  /** What the amounts are, such as "Per month". */
+  caption: string;
   /** The category whose items are shown, or null for all categories. */
   open: string | null;
   onOpen: (categoryId: string | null) => void;
@@ -17,7 +17,7 @@ interface Props {
 }
 
 /** One slice per category, or per item of the open category, next to the same numbers as a list. */
-export function PieChart({ lines, period, open, onOpen, onEdit }: Props) {
+export function PieChart({ lines, caption, open, onOpen, onEdit }: Props) {
   const [hovered, setHovered] = useState<string | null>(null);
   const panel = useRef<HTMLElement>(null);
   const lastOpen = useRef(open);
@@ -85,7 +85,7 @@ export function PieChart({ lines, period, open, onOpen, onEdit }: Props) {
             })}
           </svg>
           <div class="pie-center" aria-hidden="true">
-            <span class="hint">{shown ? shown.name : `Per ${period}`}</span>
+            <span class="hint">{shown ? shown.name : caption}</span>
             <strong>{formatDollars(shown ? shown.amount : total)}</strong>
             {shown && <span class="hint">{formatShare(shown.share)}</span>}
           </div>

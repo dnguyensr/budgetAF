@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useState } from 'preact/hooks';
+import { defaultScope } from '../core/scope';
 import type { Store } from '../state/store';
 import { BudgetBar } from './BudgetBar';
+import { BudgetForm } from './BudgetForm';
 import { BudgetView } from './BudgetView';
 import { FilesDialog } from './FilesDialog';
-import { NameForm } from './NameForm';
 import { ThemeToggle } from './ThemeToggle';
 import { UndoToast } from './UndoToast';
 
@@ -52,11 +53,13 @@ export function App({ store }: { store: Store }) {
               Add what you take home and what you pay for, however often each happens. budgetAF
               works out what it comes to per week, per month and per year.
             </p>
-            <NameForm
-              label="Budget name"
-              initial="My budget"
+            <BudgetForm
+              nameOnly
+              name="My budget"
+              scope={defaultScope(store.today.value)}
+              today={store.today.value}
               submit="Create budget"
-              onSubmit={(name) => store.createBudget(name)}
+              onSubmit={store.createBudget}
             />
             <button type="button" class="link-button" onClick={() => setImporting(true)}>
               Have a budget file or backup? Import it

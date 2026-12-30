@@ -4,6 +4,7 @@ import { categoriesIn, findCategory, type Category, type Section } from '../core
 import type { IsoDate, Item } from '../core/types';
 import { MAX_NAME, MAX_NOTE } from '../state/schema';
 import type { NewCategory, NewItem } from '../state/store';
+import { ChangeFields } from './ChangeFields';
 import { describedBy, Field } from './Field';
 import {
   draftOf,
@@ -24,6 +25,7 @@ import { PaycheckFields } from './PaycheckFields';
 interface Props {
   /** The item to edit, or which list to add to. */
   editing: Item | Section;
+  /** What the first date starts out as. */
   today: IsoDate;
   customCategories: readonly Category[];
   onSave: (item: NewItem, newCategory?: NewCategory) => void;
@@ -44,6 +46,7 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
   const [frequencyChosen, setFrequencyChosen] = useState(original !== undefined);
   const [errors, setErrors] = useState<DraftErrors>({});
   const [payOpen, setPayOpen] = useState(original?.paycheck !== undefined);
+  const [changesOpen, setChangesOpen] = useState(draft.changes.length > 0);
   const form = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -98,6 +101,7 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
           if (Object.keys(result.errors).some((k) => /^(retirement|match|deduction)/.test(k))) {
             setPayOpen(true);
           }
+          if (Object.keys(result.errors).some((k) => k.startsWith('change'))) setChangesOpen(true);
         } else onSave(result.item, result.newCategory);
       }}
     >
@@ -207,6 +211,15 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
           </Field>
         )}
       </div>
+      {!once && (
+        <ChangeFields
+          draft={draft}
+          errors={errors}
+          open={changesOpen}
+          onOpen={setChangesOpen}
+          onChange={set}
+        />
+      )}
       {income && (
         <PaycheckFields
           draft={draft}

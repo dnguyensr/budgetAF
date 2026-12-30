@@ -2,12 +2,12 @@
 import { flow, formatShare, slices, type FlowNode } from '../core/charts';
 import { byCategory, type Line } from '../core/ledger';
 import { formatDollars } from '../core/money';
-import type { Period } from '../core/snapshot';
 import { fill } from './chart-colors';
 
 interface Props {
   lines: readonly Line[];
-  period: Period;
+  /** What the amounts are, such as "Per month". */
+  caption: string;
   /** Shows a category's items in the pie chart. */
   onOpen: (categoryId: string) => void;
 }
@@ -22,7 +22,7 @@ function band(fromY: number, toY: number, size: number): string {
 }
 
 /** A Sankey diagram: income on the left, where it goes on the right. */
-export function FlowChart({ lines, period, onOpen }: Props) {
+export function FlowChart({ lines, caption, onOpen }: Props) {
   const chart = flow(lines);
   if (!chart) return null;
   const out = lines.filter((l) => l.group !== 'income');
@@ -74,7 +74,7 @@ export function FlowChart({ lines, period, onOpen }: Props) {
   return (
     <section class="panel" aria-label="Flow chart">
       <h3>From income to where it goes</h3>
-      <p class="hint">Average per {period}. Choose a band on the right to see what's in it.</p>
+      <p class="hint">{caption}. Choose a band on the right to see what's in it.</p>
       {/* The table below has the same numbers, and the pie chart's list the same buttons. */}
       <div class="flow" aria-hidden="true" style={{ height: `${chart.height}px` }}>
         <div>{chart.sources.map(label)}</div>
@@ -90,7 +90,7 @@ export function FlowChart({ lines, period, onOpen }: Props) {
             <tr>
               <th scope="col">Name</th>
               <th scope="col">Direction</th>
-              <th scope="col">Per {period}</th>
+              <th scope="col">{caption}</th>
               <th scope="col">Share</th>
             </tr>
           </thead>
