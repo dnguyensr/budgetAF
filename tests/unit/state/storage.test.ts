@@ -60,7 +60,7 @@ describe('loadState', () => {
 
   it('refuses data from another app or a newer version', () => {
     expect(load(JSON.stringify({ ...emptyState(), app: 'effectiveaf' })).status).toBe('unreadable');
-    expect(load(JSON.stringify({ ...emptyState(), version: 2 })).status).toBe('unreadable');
+    expect(load(JSON.stringify({ ...emptyState(), version: 2 })).status).toBe('newer');
     expect(load('null').status).toBe('unreadable');
   });
 

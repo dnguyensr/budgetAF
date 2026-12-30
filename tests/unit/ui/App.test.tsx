@@ -6,6 +6,7 @@ import { MAX_BUDGETS } from '../../../src/state/schema';
 import { STORAGE_KEY } from '../../../src/state/storage';
 import { createStore } from '../../../src/state/store';
 import { App } from '../../../src/ui/App';
+import { ErrorScreen } from '../../../src/ui/ErrorScreen';
 import { budgetOf, memoryStorage, NOW, rent, savedWith } from '../helpers';
 
 afterEach(() => {
@@ -151,6 +152,7 @@ describe('items', () => {
     choose('Category', 'groceries');
     expect(often()).toBe('month3');
     click('Close');
+    click('Discard');
     click('Edit Rent');
     choose('Category', 'groceries');
     expect(often()).toBe('month1');
@@ -170,6 +172,7 @@ describe('items', () => {
     click('Edit Rent');
     type('Amount ($)', '1900');
     click('Close');
+    click('Discard');
     expect(total('spending')).toBe('$1,800');
     expect(screen.queryByLabelText('Amount ($)')).toBeNull();
   });
@@ -363,6 +366,157 @@ describe('notices', () => {
     storage.fail.writes = true;
     click('Pause Rent');
     expect(screen.getByRole('alert').textContent).toContain("couldn't be saved");
+  });
+});
+
+describe('unsaved changes', () => {
+  const question = () => screen.queryByRole('dialog', { name: 'Discard your changes?' });
+
+  it('asks before closing, and keeps everything if you go on', () => {
+    show([budgetOf([rent()])]);
+    click('Edit Rent');
+    type('Amount ($)', '1900');
+    click('Close');
+    expect(question()).toBeTruthy();
+    click('Keep editing');
+    expect(question()).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>('Amount ($)').value).toBe('1900');
+    click('Save changes');
+    expect(question()).toBeNull();
+    expect(total('spending')).toBe('$1,900');
+  });
+
+  it('closes right away when nothing changed, or it was changed back', () => {
+    show([budgetOf([rent()])]);
+    click('Edit Rent');
+    type('Name (optional)', 'Flat');
+    type('Name (optional)', 'Rent');
+    click('Close');
+    expect(question()).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('asks on Escape, on reload, and when the browser closes the dialog anyway', () => {
+    show([budgetOf([])]);
+    const leave = () => !dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    click('New budget');
+    const dialog = screen.getByRole('dialog', { name: 'New budget' });
+    expect(fireEvent(dialog, new Event('cancel', { cancelable: true }))).toBe(true);
+    expect(leave()).toBe(false);
+    type('Budget name', 'Trip');
+    expect(leave()).toBe(true);
+    expect(fireEvent(dialog, new Event('cancel', { cancelable: true }))).toBe(false);
+    click('Keep editing');
+    dialog.removeAttribute('open');
+    fireEvent(dialog, new Event('close'));
+    expect(dialog.hasAttribute('open')).toBe(true);
+    click('Discard');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(leave()).toBe(false);
+  });
+
+  it('answers the Escape key itself, once per press', () => {
+    show([budgetOf([])]);
+    const press = (dialog: HTMLElement | null, extra: object = {}) =>
+      fireEvent.keyDown(dialog ?? document.body, { key: 'Escape', ...extra });
+    click('New budget');
+    const form = screen.getByRole('dialog');
+    press(form, { key: 'a' });
+    press(form, { isComposing: true });
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    type('Budget name', 'Trip');
+    press(form);
+    press(question(), { repeat: true });
+    expect(question()).toBeTruthy();
+    press(question());
+    expect(question()).toBeNull();
+    type('Budget name', '');
+    press(form);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('closes a form when its budget is deleted in another tab', () => {
+    const trip = budgetOf([], { id: 'trip', name: 'Trip' });
+    const { store } = show([budgetOf([]), trip]);
+    click('Add expense');
+    type('Amount ($)', '5');
+    act(() => store.adoptSaved(JSON.stringify(savedWith(trip))));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Trip' })).toBeTruthy();
+  });
+});
+
+describe('keeping data safe', () => {
+  function downloads() {
+    const blobs: Blob[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: (blob: Blob) => `blob:${blobs.push(blob)}`,
+        revokeObjectURL: () => {},
+      }),
+    );
+    return blobs;
+  }
+
+  it('says when another version saved, and stops saving', () => {
+    const { store } = show([budgetOf([rent()])]);
+    act(() => store.adoptSaved(JSON.stringify({ ...savedWith(budgetOf([])), version: 2 })));
+    expect(screen.getByRole('alert').textContent).toContain('stopped saving');
+    // jsdom can't reload; that the page does is tested in the browser.
+    click('Reload');
+  });
+
+  it('hands over data it could not read, right away and later', () => {
+    const blobs = downloads();
+    const { storage } = show([], '{broken');
+    click('Download the old data');
+    expect(blobs[0]?.size).toBe('{broken'.length);
+    cleanup();
+    show([], undefined, storage);
+    expect(screen.queryByText(/couldn't be read, so/)).toBeNull();
+    click(/Import it$/);
+    click('Download the old data');
+    expect(blobs).toHaveLength(2);
+    cleanup();
+    storage.data.set('budgetaf:unreadable:2020-01-01', '{older');
+    show([], undefined, storage);
+    click(/Import it$/);
+    click('Download the old data (1 of 2)');
+    expect(blobs[2]?.size).toBe('{older'.length);
+  });
+
+  it('reminds to back up', () => {
+    const blobs = downloads();
+    const data = { [STORAGE_KEY]: JSON.stringify(savedWith(budgetOf([rent()]))) };
+    const since = { 'budgetaf:changed-since': '2026-10-01' };
+    show([], undefined, memoryStorage({ ...data, ...since }));
+    click('Remind me later');
+    expect(screen.queryByText(/since your last backup/)).toBeNull();
+    cleanup();
+    show([], undefined, memoryStorage({ ...data, ...since }));
+    click('Back up now');
+    expect(blobs).toHaveLength(1);
+    expect(screen.queryByText(/since your last backup/)).toBeNull();
+  });
+
+  it('offers a backup if the app itself fails', () => {
+    const blobs = downloads();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const store = createStore({ storage: memoryStorage(), now: () => NOW });
+    const Broken = () => {
+      throw new Error('bug');
+    };
+    render(
+      <ErrorScreen store={store}>
+        <Broken />
+      </ErrorScreen>,
+    );
+    expect(screen.getByText('Something went wrong')).toBeTruthy();
+    click('Back up everything');
+    expect(blobs).toHaveLength(1);
+    click('Reload');
   });
 });
 

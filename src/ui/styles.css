@@ -230,6 +230,20 @@ p {
   margin-top: 32px;
 }
 
+/* Notices */
+.notice {
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--warn);
+  border-radius: 12px;
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.notice > * + * {
+  margin-top: 10px;
+}
+
 /* Panels */
 .panel {
   background: var(--surface);

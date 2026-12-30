@@ -14,6 +14,7 @@ import {
   type ScopeErrors,
   type Starts,
 } from './scope-draft';
+import { useUnsaved } from './unsaved';
 
 const LENGTHS: { id: Scope['length']; label: string }[] = [
   { id: 'week', label: 'A week' },
@@ -46,6 +47,7 @@ export function BudgetForm({ name, scope, today, submit, nameOnly, onSubmit }: P
   const [draft, setDraft] = useState(() => scopeDraft(name, scope, today));
   const [errors, setErrors] = useState<ScopeErrors>({});
   const form = useRef<HTMLFormElement>(null);
+  useUnsaved(draft);
   const set = (change: Partial<ScopeDraft>) => setDraft((d) => ({ ...d, ...change }));
   const result = readScope({ ...draft, name: 'any' }, today);
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
 import { findCategory, sectionOf, type Section } from '../core/categories';
 import { formatRange } from '../core/describe';
 import { ledger, takeHomeOnly, totals } from '../core/ledger';
@@ -10,6 +10,7 @@ import { dueWindow, type Window } from '../core/window';
 import type { Budget, IsoDate, Item } from '../core/types';
 import { MAX_ITEMS } from '../state/schema';
 import type { Store } from '../state/store';
+import { askToKeepData } from './back-up';
 import { Charts } from './Charts';
 import { ItemForm, type Adding } from './ItemForm';
 import { ItemList } from './ItemList';
@@ -62,6 +63,8 @@ export function BudgetView({ store, budget }: { store: Store; budget: Budget }) 
           times: dueFor(item).length,
         });
   const close = () => setEditing(null);
+  // Another tab deleted the budget: a form left open would save into the wrong one.
+  useLayoutEffect(close, [budget.id]);
   const isNew = typeof editing === 'string';
   const sectionOfItem = (item: Item) => sectionOf(findCategory(item.categoryId, item.kind, custom));
   const section = editing === null || isNew ? editing : sectionOfItem(editing);
@@ -148,6 +151,7 @@ export function BudgetView({ store, budget }: { store: Store; budget: Budget }) 
             onSave={(item, newCategory) => {
               store.saveItem(budget.id, item, isNew ? undefined : editing.id, newCategory);
               close();
+              void askToKeepData();
             }}
           />
         )}

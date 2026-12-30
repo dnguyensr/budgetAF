@@ -5,9 +5,9 @@
  */
 import { computed, signal } from '@preact/signals';
 import { categoriesIn, sectionOf, type Category } from '../core/categories';
-import { localToday } from '../core/dates';
+import { dayNumber, localToday } from '../core/dates';
 import { defaultScope } from '../core/scope';
-import type { Budget, Item, Scope } from '../core/types';
+import type { Budget, IsoDate, Item, Scope } from '../core/types';
 import {
   emptyState,
   MAX_BUDGETS,
@@ -16,7 +16,19 @@ import {
   parseSaved,
   type SavedState,
 } from './schema';
-import { loadState, removeUnreadable, saveState, type KeyValueStore } from './storage';
+import {
+  loadChangedSince,
+  loadState,
+  readUnreadable,
+  removeUnreadable,
+  savedText,
+  saveChangedSince,
+  saveState,
+  type KeyValueStore,
+} from './storage';
+
+/** How long changes can go without a backup before the app suggests one. */
+export const BACKUP_DAYS = 30;
 
 export interface StoreOptions {
   storage: KeyValueStore | undefined;
@@ -53,6 +65,22 @@ export function createStore({
   const state = signal<SavedState>(loaded.state);
   const today = signal(localToday(now()));
   const saveFailed = signal(false);
+  /** What this tab last read or wrote, to notice when another tab saved. */
+  let lastSaved = storage ? savedText(storage) : null;
+  /** Something this version can't read was saved. Saving again would destroy it. */
+  const outdated = signal(loaded.status === 'newer');
+  const unreadable = signal<string[]>([
+    ...(storage ? readUnreadable(storage) : []),
+    // It couldn't be moved aside, so this may be the last chance to keep it.
+    ...(loaded.status === 'unreadable' && lastSaved !== null ? [lastSaved] : []),
+  ]);
+  const changedSince = signal(storage ? loadChangedSince(storage) : null);
+  const backupDue = computed(
+    () =>
+      changedSince.value !== null &&
+      dayNumber(today.value) - dayNumber(changedSince.value) >= BACKUP_DAYS &&
+      state.value.budgets.some((b) => b.items.length > 0),
+  );
   /** The last deletion or import, until the next change. */
   const undoable = signal<{ message: string; previous: SavedState } | null>(null);
 
@@ -62,6 +90,17 @@ export function createStore({
       state.value.budgets[0],
   );
 
+  function setChangedSince(date: IsoDate | null) {
+    changedSince.value = date;
+    if (storage) saveChangedSince(storage, date);
+  }
+
+  function save(next: SavedState) {
+    if (!storage || outdated.value) return;
+    saveFailed.value = !saveState(storage, next);
+    if (!saveFailed.value) lastSaved = savedText(storage);
+  }
+
   function commit(change: Partial<SavedState>, undoMessage?: string) {
     const previous = state.value;
     const next = { ...previous, ...change };
@@ -70,7 +109,10 @@ export function createStore({
     next.categories = next.categories.filter((c) => used.has(c.id));
     state.value = next;
     undoable.value = undoMessage === undefined ? null : { message: undoMessage, previous };
-    if (storage) saveFailed.value = !saveState(storage, next);
+    save(next);
+    if (change.budgets && storage && !outdated.value && changedSince.value === null) {
+      setChangedSince(today.value);
+    }
   }
 
   function updateBudget(id: string, update: (b: Budget) => Budget, undoMessage?: string) {
@@ -83,11 +125,27 @@ export function createStore({
     commit({ budgets: [...state.value.budgets, { ...budgetToAdd, id }], activeBudgetId: id });
   }
 
+  function adoptSaved(text: string | null) {
+    if (text === null || text === lastSaved) return;
+    const saved = parseSaved(text);
+    outdated.value = !saved;
+    if (!saved) return;
+    lastSaved = text;
+    // Each tab keeps showing its own budget, unless that one is gone.
+    const shown = budget.value?.id;
+    const keep = saved.budgets.some((b) => b.id === shown);
+    state.value = keep && shown !== undefined ? { ...saved, activeBudgetId: shown } : saved;
+    undoable.value = null;
+  }
+
   return {
     state,
     today,
     budget,
     saveFailed,
+    outdated,
+    unreadable,
+    backupDue,
     undoable,
     loadStatus: loaded.status,
 
@@ -194,6 +252,8 @@ export function createStore({
     startOver() {
       commit(emptyState(), 'Erased all your budgets.');
       if (storage) removeUnreadable(storage);
+      unreadable.value = [];
+      setChangedSince(null);
     },
 
     undo() {
@@ -205,16 +265,26 @@ export function createStore({
     },
 
     /** Another tab saved: show what it saved instead of overwriting it later. */
-    adoptSaved(text: string | null) {
-      const saved = text === null ? null : parseSaved(text);
-      if (!saved) return;
-      state.value = saved;
-      undoable.value = null;
+    adoptSaved,
+
+    markBackedUp() {
+      setChangedSince(null);
     },
 
-    /** Call when the page comes back into view: it may have been open past midnight. */
-    refreshToday() {
+    /** Asks again after another BACKUP_DAYS. */
+    postponeBackup() {
+      setChangedSince(today.value);
+    },
+
+    /**
+     * Call when the page comes back into view: it may have been open past midnight, and phones
+     * don't tell sleeping tabs what other tabs saved.
+     */
+    refresh() {
       today.value = localToday(now());
+      if (!storage) return;
+      adoptSaved(savedText(storage));
+      changedSince.value = loadChangedSince(storage);
     },
   };
 }
