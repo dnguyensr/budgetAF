@@ -244,6 +244,10 @@ p {
   margin-top: 12px;
 }
 
+.panel-head .button-row {
+  justify-content: flex-end;
+}
+
 .panel-head {
   display: flex;
   justify-content: space-between;
@@ -425,7 +429,9 @@ p {
 .field input,
 .field select,
 .deduction input,
-.deduction select {
+.deduction select,
+.pay-line input,
+.pay-line select {
   width: 100%;
   min-width: 0;
   min-height: var(--target);
@@ -440,7 +446,8 @@ p {
 }
 
 .field [aria-invalid],
-.deduction [aria-invalid] {
+.deduction [aria-invalid],
+.pay-line [aria-invalid] {
   border-color: var(--bad);
 }
 
@@ -468,6 +475,65 @@ summary {
 .extra .form > .field,
 .deduction {
   align-self: stretch;
+}
+
+/* A pay stub's lines, then its totals */
+.pay-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.pay-group legend {
+  padding: 0 0 6px;
+  font-weight: 600;
+}
+
+.pay-group .link-button {
+  align-self: flex-start;
+  min-height: var(--target);
+}
+
+.pay-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8rem;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.pay-line .error {
+  grid-column: 1 / -1;
+}
+
+.pay-summary {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.pay-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pay-summary dd {
+  margin: 0;
+  text-align: end;
+}
+
+.pay-net {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-weight: 700;
 }
 
 .deduction {

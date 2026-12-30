@@ -7,7 +7,7 @@ const spending = (page: Page) => page.getByTestId('total-spending');
 const later = (page: Page) => page.getByRole('button', { name: 'Later' }).click();
 
 async function addPolicy(page: Page) {
-  await page.getByRole('button', { name: 'Add an expense' }).click();
+  await page.getByRole('button', { name: 'Add expense' }).click();
   await page.getByLabel('Category').selectOption('Insurance');
   await page.getByLabel('Name (optional)').fill('Car');
   await page.getByLabel('Price for the whole term ($)').fill('600');

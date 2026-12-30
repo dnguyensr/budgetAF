@@ -36,7 +36,7 @@ test('two open tabs stay in step', async ({ page, context }) => {
   const other = await context.newPage();
   await other.clock.setFixedTime(FIXED_TIME);
   await other.goto('./');
-  await addItem(page, 'an expense', { name: 'Rent', amount: '1800' });
+  await addItem(page, 'expense', { name: 'Rent', amount: '1800' });
   await expectTotals(other, '$0', '$1,800', '$1,800');
   await addItem(other, 'income', { name: 'Pay', amount: '3000', often: 'Every month' });
   await expectTotals(page, '$3,000', '$1,800', '$1,200');
@@ -62,7 +62,7 @@ test('keyboard only: add an expense and delete it', async ({ page, browserName }
     }
     throw new Error(`Never reached "${name}" with Tab`);
   };
-  await tabTo('Add an expense');
+  await tabTo('Add expense');
   await page.keyboard.press('Enter');
   // Focus starts on Close, the dialog's first button.
   await page.keyboard.press('Tab');
@@ -91,7 +91,7 @@ test('works when the browser blocks storage', async ({ page }) => {
   });
   await startBudget(page);
   await expect(page.getByText(/isn't letting budgetAF save/)).toBeVisible();
-  await addItem(page, 'an expense', { name: 'Rent', amount: '1800' });
+  await addItem(page, 'expense', { name: 'Rent', amount: '1800' });
   await expectTotals(page, '$0', '$1,800', '$1,800');
 });
 
@@ -100,7 +100,7 @@ test('on a small phone, submitting with mistakes scrolls back to the first one',
 }) => {
   await page.setViewportSize({ width: 360, height: 560 });
   await startBudget(page);
-  await page.getByRole('button', { name: 'Add an expense' }).click();
+  await page.getByRole('button', { name: 'Add expense' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
   const category = page.getByLabel('Category');
   await expect(category).toBeFocused();

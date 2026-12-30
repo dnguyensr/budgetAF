@@ -119,11 +119,11 @@ function Numbers({ totals }: { totals: Totals }) {
           </div>
         )}
         <div>
-          <dt>Spending</dt>
+          <dt>Expenses</dt>
           <dd data-testid="total-spending">{formatDollars(spending)}</dd>
         </div>
         <div>
-          <dt>Saved</dt>
+          <dt>Savings</dt>
           <dd data-testid="total-saved">{formatDollars(saved)}</dd>
         </div>
         <div>

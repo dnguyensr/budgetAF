@@ -2,18 +2,17 @@
 /** The item form's text fields, and turning them into an item (or a list of what's wrong). */
 import { findCategory, type Category } from '../core/categories';
 import { isIsoDate } from '../core/dates';
-import { formatExact, parseAmount } from '../core/money';
-import type {
-  AmountChange,
-  Cents,
-  DeductionType,
-  IsoDate,
-  Item,
-  Kind,
-  Paycheck,
-  Schedule,
-} from '../core/types';
-import { MAX_INTERVAL, MAX_NOTE } from '../state/schema';
+import { parseAmount } from '../core/money';
+import type { AmountChange, Cents, IsoDate, Item, Kind, Paycheck, Schedule } from '../core/types';
+import { MAX_DEDUCTIONS, MAX_INTERVAL, MAX_NOTE } from '../state/schema';
+import {
+  amountText,
+  deductionRows,
+  optionalAmount,
+  RETIREMENT,
+  sumRows,
+  type DeductionDraft,
+} from './paycheck-draft';
 import { emptyPlan, planDraftOf, readPlan, type PlanDraft } from './plan-draft';
 import { cleanName, type NewCategory, type NewItem } from '../state/store';
 
@@ -24,15 +23,6 @@ export const NEW_SAVED_CATEGORY = 'new-saved';
 export function isNewCategory(categoryId: string): boolean {
   return categoryId === NEW_CATEGORY || categoryId === NEW_SAVED_CATEGORY;
 }
-
-export const DEDUCTION_TYPES: { id: DeductionType; label: string }[] = [
-  { id: 'tax', label: 'Tax' },
-  { id: 'retirement-pre', label: 'Retirement, pre-tax (401(k), 403(b))' },
-  { id: 'retirement-post', label: 'Retirement, post-tax (Roth)' },
-  { id: 'hsa', label: 'Health savings (HSA)' },
-  { id: 'other-pre', label: 'Insurance or other, pre-tax' },
-  { id: 'other-post', label: 'Insurance or other, post-tax' },
-];
 
 /** Frequencies offered by name; anything else is "custom". */
 export const FREQUENCIES = [
@@ -63,29 +53,10 @@ export function usualFrequency(categoryId: string): Frequency {
   return USUAL_FREQUENCY[categoryId] ?? 'month1';
 }
 
-export interface DeductionDraft {
-  name: string;
-  type: DeductionType;
-  amount: string;
-}
-
 export interface ChangeDraft {
   from: string;
   amount: string;
 }
-
-/** What a "quick" retirement amount is saved as. */
-const RETIREMENT = { name: 'Retirement', type: 'retirement-pre' } as const;
-
-/** The rows a pay stub starts with. Rows left blank aren't saved. */
-const STUB_ROWS: DeductionDraft[] = [
-  { name: 'Federal income tax', type: 'tax', amount: '' },
-  { name: 'Social Security', type: 'tax', amount: '' },
-  { name: 'Medicare', type: 'tax', amount: '' },
-  { name: 'State income tax', type: 'tax', amount: '' },
-  { ...RETIREMENT, amount: '' },
-  { name: 'Health insurance', type: 'other-pre', amount: '' },
-];
 
 export interface ItemDraft {
   kind: Kind;
@@ -158,20 +129,11 @@ export function emptyDraft(kind: Kind, today: IsoDate): ItemDraft {
   };
 }
 
-const amountText = (cents: Cents) => formatExact(cents).replace('$', '');
-
-/** An optional amount: blank is zero, null is a mistake. */
-const optionalAmount = (text: string) => (text.trim() ? parseAmount(text) : 0);
-
 /** Gross pay minus the deductions, or null if any of them can't be read. */
 export function takeHome(draft: ItemDraft): Cents | null {
-  let left = parseAmount(draft.gross);
-  for (const row of draft.deductions) {
-    const amount = optionalAmount(row.amount);
-    if (left === null || amount === null) return null;
-    left -= amount;
-  }
-  return left;
+  const gross = parseAmount(draft.gross);
+  const taken = sumRows(draft.deductions);
+  return gross === null || taken === null ? null : gross - taken;
 }
 
 /** Moves between the two ways of describing a paycheck, carrying over what both can hold. */
@@ -185,10 +147,8 @@ export function switchPayMode(draft: ItemDraft): Partial<ItemDraft> {
   const amount = parseAmount(draft.amount);
   const retirement = optionalAmount(draft.retirement);
   const gross = amount !== null && retirement !== null ? amountText(amount + retirement) : '';
-  const deductions = STUB_ROWS.map((row) =>
-    row.type === RETIREMENT.type ? { ...row, amount: draft.retirement } : row,
-  );
-  return { payMode: 'stub', gross, deductions };
+  const known = retirement ? [{ ...RETIREMENT, amount: retirement }] : [];
+  return { payMode: 'stub', gross, deductions: deductionRows(known) };
 }
 
 function paycheckDraft({ paycheck, schedule }: Item): Partial<ItemDraft> {
@@ -205,7 +165,7 @@ function paycheckDraft({ paycheck, schedule }: Item): Partial<ItemDraft> {
     ...matchText,
     payMode: 'stub',
     gross: amountText(gross),
-    deductions: deductions.map((d) => ({ ...d, amount: amountText(d.amount) })),
+    deductions: deductionRows(deductions),
   };
 }
 
@@ -257,6 +217,9 @@ function readPaycheck(draft: ItemDraft, errors: DraftErrors): Paycheck | undefin
     }
     return amount ? [{ name: cleanName(row.name) || 'Deduction', type: row.type, amount }] : [];
   });
+  if (deductions.length > MAX_DEDUCTIONS) {
+    errors.gross = `A paycheck can have up to ${MAX_DEDUCTIONS} deductions. Combine some of them.`;
+  }
   if (!deductions.length && !match) return undefined;
   return { deductions, ...(match && { match }) };
 }

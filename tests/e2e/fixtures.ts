@@ -22,7 +22,7 @@ export async function startBudget(page: Page) {
 /** Adds an item through the form. `often` is the visible choice, such as "Every 2 weeks". */
 export async function addItem(
   page: Page,
-  kind: 'income' | 'an expense' | 'savings',
+  kind: 'income' | 'expense' | 'savings',
   item: { name: string; amount: string; often?: string; category?: string },
 ) {
   await page.getByRole('button', { name: `Add ${kind}`, exact: true }).click();
@@ -41,8 +41,8 @@ export async function addItem(
 export async function fillBudget(page: Page) {
   await startBudget(page);
   await addItem(page, 'income', { name: 'Pay', amount: '2000', often: 'Every 2 weeks' });
-  await addItem(page, 'an expense', { name: 'Rent', amount: '1,800' });
-  await addItem(page, 'an expense', {
+  await addItem(page, 'expense', { name: 'Rent', amount: '1,800' });
+  await addItem(page, 'expense', {
     name: 'Groceries',
     amount: '125.50',
     often: 'Every week',
