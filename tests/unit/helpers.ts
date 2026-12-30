@@ -13,6 +13,12 @@ export function memoryStorage(
   return {
     data,
     fail,
+    get length() {
+      return data.size;
+    },
+    key(index) {
+      return [...data.keys()][index] ?? null;
+    },
     getItem(key) {
       if (fail.reads) throw new Error('SecurityError');
       return data.get(key) ?? null;

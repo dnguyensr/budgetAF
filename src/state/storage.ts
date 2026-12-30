@@ -9,7 +9,7 @@ import { emptyState, parseSaved, type SavedState } from './schema';
 export const STORAGE_KEY = 'budgetaf:state';
 export const UNREADABLE_PREFIX = 'budgetaf:unreadable:';
 
-export type KeyValueStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+export type KeyValueStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
 
 /** localStorage, if it can really be written to. */
 export function getBrowserStorage(): KeyValueStore | undefined {
@@ -57,5 +57,15 @@ export function saveState(storage: KeyValueStore, state: SavedState): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Deletes the copies `loadState` set aside. Never touches keys of other apps on this site. */
+export function removeUnreadable(storage: KeyValueStore): void {
+  try {
+    const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i));
+    for (const key of keys) if (key?.startsWith(UNREADABLE_PREFIX)) storage.removeItem(key);
+  } catch {
+    // Storage is blocked, so there is nothing to delete.
   }
 }

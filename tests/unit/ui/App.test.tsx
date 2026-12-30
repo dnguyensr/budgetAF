@@ -252,6 +252,96 @@ describe('several budgets', () => {
   });
 });
 
+describe('import and export', () => {
+  const file = (text: string) => new File([text], 'budget.json', { type: 'application/json' });
+  const pick = (text: string) =>
+    fireEvent.change(screen.getByLabelText('Choose a budget file or backup'), {
+      target: { files: text ? [file(text)] : [] },
+    });
+  const backup = (...budgets: Budget[]) => JSON.stringify(savedWith(...budgets));
+
+  it('imports on a first visit, after showing what is in the file', async () => {
+    show();
+    click(/Import it$/);
+    expect(screen.queryByText('Start over')).toBeNull();
+    pick(backup(budgetOf([rent()]), budgetOf([], { id: 'trip', name: 'Trip' })));
+    expect(await screen.findByText('Home (1 item)')).toBeTruthy();
+    expect(screen.getByText('Trip (0 items)')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Replace all my budgets' })).toBeNull();
+    click('Add to my budgets');
+    expect(screen.getByRole('heading', { name: 'Home' })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('explains a file it cannot use, and recovers when another is chosen', async () => {
+    show([budgetOf([])]);
+    click('Import and export');
+    pick('{broken');
+    expect(await screen.findByText(/or it's damaged/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add to my budgets' })).toBeNull();
+    pick(backup(budgetOf([], { name: 'Good' })));
+    expect(await screen.findByText('Good (0 items)')).toBeTruthy();
+    expect(screen.queryByText(/damaged/)).toBeNull();
+    pick('');
+    await vi.waitFor(() => expect(screen.queryByText('Good (0 items)')).toBeNull());
+  });
+
+  it('replaces everything, with undo', async () => {
+    show([budgetOf([rent()])]);
+    click('Import and export');
+    pick(backup(budgetOf([], { name: 'New' })));
+    fireEvent.click(await screen.findByRole('button', { name: 'Replace all my budgets' }));
+    expect(screen.getByRole('heading', { name: 'New' })).toBeTruthy();
+    click('Undo');
+    expect(screen.getByRole('heading', { name: 'Home' })).toBeTruthy();
+  });
+
+  it('offers only replacing when there is no room to add', async () => {
+    show(Array.from({ length: MAX_BUDGETS }, (_, i) => budgetOf([], { id: `b${i}` })));
+    click('Import and export');
+    pick(backup(budgetOf([])));
+    const add = await screen.findByRole('button', { name: 'Add to my budgets' });
+    expect((add as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/over the limit of 50/)).toBeTruthy();
+  });
+
+  it('downloads each kind of file, and starts over only after asking', () => {
+    vi.useFakeTimers();
+    const names: string[] = [];
+    const revoke = vi.fn();
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:x', revokeObjectURL: revoke });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download);
+    });
+    try {
+      show([budgetOf([rent()])]);
+      click('Import and export');
+      click('Back up everything');
+      click('Budget file');
+      click('Averages (CSV)');
+      click('Payments (CSV)');
+      click('Start over…');
+      click('Back up first');
+      expect(names).toEqual([
+        'budgetaf-backup-2026-11-08.json',
+        'budgetaf-home-2026-11-08.json',
+        'budgetaf-home-averages-2026-11-08.csv',
+        'budgetaf-home-payments-2026-11-08.csv',
+        'budgetaf-backup-2026-11-08.json',
+      ]);
+      vi.runAllTimers();
+      expect(revoke).toHaveBeenCalledTimes(5);
+      click('Erase everything');
+      expect(screen.getByRole('heading', { name: 'Start a budget' })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe('notices', () => {
   it('says when saved data could not be read', () => {
     show([], '{broken');

@@ -12,12 +12,13 @@ A private monthly budget that runs entirely in your browser.
 - See what it averages out to per week, per month and per year, and what's left over.
 - Group items by category, including your own. Pause items, set an end date, and undo deletions.
 - Keep several budgets, and duplicate one to try out a change.
+- Back up everything to a file, or export one budget, and import it in another browser. Export averages or dated payments to a spreadsheet (CSV).
 - Works offline after the first visit.
 
 ## Privacy
 
 - No accounts, no bank logins, no tracking or analytics.
-- Your budgets are saved in your browser's local storage and are never sent anywhere. Clearing your browser data erases them.
+- Your budgets are saved in your browser's local storage and are never sent anywhere. Clearing your browser data erases them, so back them up under **Import and export**.
 
 ## Development
 

@@ -4,13 +4,19 @@
  * from submitted forms and buttons, not from typing.
  */
 import { computed, signal } from '@preact/signals';
-import type { Category } from '../core/categories';
-import { categoriesFor } from '../core/categories';
+import { categoriesFor, type Category } from '../core/categories';
 import { localToday } from '../core/dates';
 import { periodStart } from '../core/scope';
-import type { Budget, Item } from '../core/types';
-import { MAX_BUDGETS, MAX_ITEMS, MAX_NAME, parseSaved, type SavedState } from './schema';
-import { loadState, saveState, type KeyValueStore } from './storage';
+import type { Budget, Item, Kind } from '../core/types';
+import {
+  emptyState,
+  MAX_BUDGETS,
+  MAX_ITEMS,
+  MAX_NAME,
+  parseSaved,
+  type SavedState,
+} from './schema';
+import { loadState, removeUnreadable, saveState, type KeyValueStore } from './storage';
 
 export interface StoreOptions {
   storage: KeyValueStore | undefined;
@@ -25,6 +31,15 @@ export function cleanName(text: string): string {
   return text.trim().replace(/\s+/g, ' ').slice(0, MAX_NAME).trim();
 }
 
+/** Adds to a name, shortening the name if needed so the result still fits. */
+function withSuffix(name: string, suffix: string): string {
+  return name.slice(0, MAX_NAME - suffix.length).trim() + suffix;
+}
+
+function findByName(kind: Kind, name: string, custom: readonly Category[]) {
+  return categoriesFor(kind, custom).find((c) => c.name.toLowerCase() === name.toLowerCase());
+}
+
 export function createStore({
   storage,
   now = () => new Date(),
@@ -34,7 +49,7 @@ export function createStore({
   const state = signal<SavedState>(loaded.state);
   const today = signal(localToday(now()));
   const saveFailed = signal(false);
-  /** The last deletion, until the next change. */
+  /** The last deletion or import, until the next change. */
   const undoable = signal<{ message: string; previous: SavedState } | null>(null);
 
   const budget = computed<Budget | undefined>(
@@ -85,7 +100,7 @@ export function createStore({
     duplicateBudget(source: Budget) {
       addBudget({
         ...source,
-        name: `${source.name.slice(0, MAX_NAME - 7).trim()} (copy)`,
+        name: withSuffix(source.name, ' (copy)'),
         items: source.items.map((item) => ({ ...item, id: randomId() })),
       });
     },
@@ -109,8 +124,7 @@ export function createStore({
       let { categoryId } = item;
       if (newCategory !== undefined) {
         const name = cleanName(newCategory);
-        const same = (c: Category) => c.name.toLowerCase() === name.toLowerCase();
-        const existing = categoriesFor(item.kind, categories).find(same);
+        const existing = findByName(item.kind, name, categories);
         categoryId = existing?.id ?? randomId();
         if (!existing) categories = [...categories, { id: categoryId, name, kind: item.kind }];
       }
@@ -138,6 +152,50 @@ export function createStore({
         (b) => ({ ...b, items: b.items.filter((i) => i.id !== item.id) }),
         `Deleted "${item.name}".`,
       );
+    },
+
+    /** Adds a file's budgets next to the current ones. Everything gets a new ID. */
+    addImported(imported: SavedState) {
+      const { budgets, categories } = state.value;
+      if (budgets.length + imported.budgets.length > MAX_BUDGETS) return;
+      const merged = [...categories];
+      const newIds = new Map<string, string>();
+      for (const category of imported.categories) {
+        const existing = findByName(category.kind, category.name, merged);
+        const id = existing?.id ?? randomId();
+        if (!existing) merged.push({ ...category, id });
+        newIds.set(category.id, id);
+      }
+      const names = new Set(budgets.map((b) => b.name));
+      const added = imported.budgets.map((b) => ({
+        ...b,
+        id: randomId(),
+        name: names.has(b.name) ? withSuffix(b.name, ' (imported)') : b.name,
+        items: b.items.map((i) => ({
+          ...i,
+          id: randomId(),
+          categoryId: newIds.get(i.categoryId) ?? i.categoryId,
+        })),
+      }));
+      const what = added.length === 1 ? `"${added[0]?.name}"` : `${added.length} budgets`;
+      commit(
+        {
+          budgets: [...budgets, ...added],
+          categories: merged,
+          activeBudgetId: added[0]?.id ?? null,
+        },
+        `Imported ${what}.`,
+      );
+    },
+
+    replaceAll(imported: SavedState) {
+      commit(imported, 'Replaced all your budgets.');
+    },
+
+    /** Erases what this app saved, except the theme. */
+    startOver() {
+      commit(emptyState(), 'Erased all your budgets.');
+      if (storage) removeUnreadable(storage);
     },
 
     undo() {

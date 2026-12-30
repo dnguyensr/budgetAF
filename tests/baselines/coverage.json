@@ -5,6 +5,12 @@
     "functions": 100,
     "statements": 100
   },
+  "src/core/csv.ts": {
+    "lines": 100,
+    "branches": 94.44,
+    "functions": 100,
+    "statements": 100
+  },
   "src/core/dates.ts": {
     "lines": 100,
     "branches": 100,
@@ -47,6 +53,12 @@
     "functions": 0,
     "statements": 0
   },
+  "src/state/files.ts": {
+    "lines": 100,
+    "branches": 95,
+    "functions": 100,
+    "statements": 100
+  },
   "src/state/schema.ts": {
     "lines": 100,
     "branches": 100,
@@ -61,7 +73,7 @@
   },
   "src/state/store.ts": {
     "lines": 100,
-    "branches": 94.73,
+    "branches": 94.44,
     "functions": 100,
     "statements": 100
   },
@@ -83,7 +95,19 @@
     "functions": 100,
     "statements": 100
   },
+  "src/ui/download.ts": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
   "src/ui/Field.tsx": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/FilesDialog.tsx": {
     "lines": 100,
     "branches": 100,
     "functions": 100,
