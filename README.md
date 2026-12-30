@@ -1,0 +1,42 @@
+# budgetAF
+
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
+
+A private monthly budget that runs entirely in your browser.
+
+**Status:** early development. The build, tests and CI are in place; the budget itself isn't built yet.
+
+## Development
+
+Prerequisites: Node.js 22 or later (see `.nvmrc`). Docker is only needed to update screenshot baselines locally.
+
+```sh
+npm ci                     # install dependencies
+npx playwright install     # one-time: download test browsers
+npm run dev                # start the dev server at http://localhost:5173/budgetAF/
+```
+
+| Command                              | What it does                                              |
+| ------------------------------------ | --------------------------------------------------------- |
+| `npm test`                           | Unit tests (Vitest)                                       |
+| `npm run test:coverage`              | Unit tests with coverage thresholds                       |
+| `npm run coverage:check`             | Coverage ratchet: no file may lose coverage               |
+| `npm run test:e2e`                   | Playwright end-to-end tests against the production build  |
+| `npm run test:e2e:docker`            | Same, inside the Linux Playwright image used by CI        |
+| `npm run lint` / `npm run typecheck` | ESLint / TypeScript                                       |
+| `npm run format`                     | Format with Prettier                                      |
+| `npm run licenses:check`             | Fail if any dependency's license isn't GPL-3.0 compatible |
+| `npm run verify`                     | Everything CI runs, in order                              |
+
+### Baselines
+
+- **Coverage** (`tests/baselines/coverage.json`): a file may not drop more than 0.5 points, and new files need at least 90% lines and 85% branches. After adding tests, record higher numbers with `npm run coverage:update`.
+- **Screenshots** (`tests/e2e/__screenshots__/`): always generated in Linux, because font rendering differs between operating systems. Run `npm run test:e2e:update` (needs Docker) or the **Update screenshots** workflow on GitHub. Never use `playwright test --update-snapshots` directly on Windows or macOS.
+
+## Deployment
+
+CI can publish `main` to GitHub Pages once the tests pass. It is off by default. To turn it on, set **Settings → Pages → Source** to **GitHub Actions**, and add a repository variable `DEPLOY_PAGES` with the value `true`.
+
+## License
+
+budgetAF is free software, licensed under the [GNU General Public License v3.0 or later](LICENSE). Third-party components are listed, with their licenses, in `third-party-licenses.txt` (linked from the app's footer).

@@ -1,0 +1,9 @@
+dist
+coverage
+playwright-report
+test-results
+notes
+temp
+tests/baselines
+package-lock.json
+scripts/sw

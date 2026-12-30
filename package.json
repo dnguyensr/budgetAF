@@ -1,0 +1,62 @@
+{
+  "name": "budgetaf",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A private monthly budget that runs entirely in your browser.",
+  "license": "GPL-3.0-or-later",
+  "author": "Daniel Nguyen",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dnguyensr/budgetAF.git"
+  },
+  "homepage": "https://dnguyensr.github.io/budgetAF/",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/licenses.mjs notices dist/third-party-licenses.txt && node scripts/build-sw.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "test:e2e:docker": "node scripts/e2e-docker.mjs",
+    "test:e2e:update": "node scripts/e2e-docker.mjs --update-snapshots",
+    "licenses:check": "node scripts/licenses.mjs check",
+    "verify": "npm run licenses:check && npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run coverage:check && npm run test:e2e",
+    "coverage:check": "node scripts/coverage-ratchet.mjs check",
+    "coverage:update": "vitest run --coverage && node scripts/coverage-ratchet.mjs update"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.11.4",
+    "preact": "^11.2.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "@babel/core": "^7.29.13",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.65.0",
+    "@preact/preset-vite": "^2.10.6",
+    "@testing-library/preact": "^3.2.6",
+    "@types/node": "^24.19.2",
+    "@vitest/coverage-v8": "^5.1.0",
+    "eslint": "^10.14.0",
+    "eslint-config-prettier": "^10.1.8",
+    "fast-check": "^4.10.2",
+    "globals": "^17.14.0",
+    "jsdom": "^31.0.0",
+    "prettier": "^3.9.10",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.72.1",
+    "vite": "^8.3.6",
+    "vitest": "^5.1.0"
+  }
+}

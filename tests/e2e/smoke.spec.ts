@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { expect, seriousViolations, test } from './fixtures';
+
+test('loads at the GitHub Pages base path without errors', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+  await page.goto('./');
+  await expect(page).toHaveTitle(/budgetAF/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('budgetAF');
+  expect(errors).toEqual([]);
+});
+
+test('serves the third-party license notices', async ({ page, request }) => {
+  await page.goto('./');
+  const href = await page.getByRole('link', { name: 'Third-party notices' }).getAttribute('href');
+  expect(href).toBe('/budgetAF/third-party-licenses.txt');
+  const res = await request.get(href ?? '');
+  expect(res.ok()).toBe(true);
+  expect(await res.text()).toContain('preact');
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`accessibility (axe): ${colorScheme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('./');
+    expect(await seriousViolations(page)).toEqual([]);
+  });
+}
+
+test('no horizontal page scrolling at phone width', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('./');
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
