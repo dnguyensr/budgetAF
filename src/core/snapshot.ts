@@ -8,13 +8,6 @@ export type Period = 'week' | 'month' | 'year';
 /** Averages all go through a yearly figure. A year is 52 weeks or 12 months. */
 const PER_YEAR: Record<Period, number> = { week: 52, month: 12, year: 1 };
 
-export interface Totals {
-  income: number;
-  expenses: number;
-  /** Income minus expenses; negative when overspent. */
-  left: number;
-}
-
 function timesPerYear(schedule: Schedule): number {
   switch (schedule.type) {
     case 'once':
@@ -43,33 +36,30 @@ export function itemStatus(item: Item, whole: DateRange, today: IsoDate): ItemSt
 }
 
 /**
+ * How many times an item happens per week, month or year on average, usually with a fraction.
+ * Zero for anything that doesn't count: one-time, paused and finished items, and items that
+ * start after the budget's period.
+ */
+export function ratePer(period: Period, item: Item, whole: DateRange, today: IsoDate): number {
+  if (itemStatus(item, whole, today) !== 'active') return 0;
+  return timesPerYear(item.schedule) / PER_YEAR[period];
+}
+
+/**
  * An item's average cost per week, month or year, in cents. Not rounded: round only to show it.
  *
  * Uses the amount in effect today, or on the nearest date inside the budget's period when today
- * is outside it. Items that start later in the period count, at their first amount; one-time,
- * paused and finished items don't.
+ * is outside it. Items that start later in the period count, at their first amount.
  */
 export function averagePer(period: Period, item: Item, whole: DateRange, today: IsoDate): number {
-  if (itemStatus(item, whole, today) !== 'active') return 0;
   const start = scheduleStart(item.schedule);
   const nearest = nearestDate(whole, today);
   const asOf = start > nearest ? start : nearest;
-  return (amountOn(item.schedule, asOf) * timesPerYear(item.schedule)) / PER_YEAR[period];
+  return amountOn(item.schedule, asOf) * ratePer(period, item, whole, today);
 }
 
 /** What an item comes to on its real dates in the range, in cents. */
 export function dueIn(item: Item, range: DateRange | null): number {
   if (!range) return 0;
   return occurrences(item, range).reduce((sum, o) => sum + o.amount, 0);
-}
-
-/** Adds up items by whichever reading `amount` gives. */
-export function totals(items: readonly Item[], amount: (item: Item) => number): Totals {
-  let income = 0;
-  let expenses = 0;
-  for (const item of items) {
-    if (item.kind === 'income') income += amount(item);
-    else expenses += amount(item);
-  }
-  return { income, expenses, left: income - expenses };
 }

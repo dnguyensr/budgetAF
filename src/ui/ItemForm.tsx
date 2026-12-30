@@ -1,40 +1,49 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { categoriesFor, findCategory, type Category } from '../core/categories';
-import type { IsoDate, Item, Kind } from '../core/types';
+import { categoriesIn, findCategory, type Category, type Section } from '../core/categories';
+import type { IsoDate, Item } from '../core/types';
 import { MAX_NAME, MAX_NOTE } from '../state/schema';
-import type { NewItem } from '../state/store';
+import type { NewCategory, NewItem } from '../state/store';
 import { describedBy, Field } from './Field';
 import {
   draftOf,
   emptyDraft,
   FREQUENCIES,
+  isNewCategory,
   NEW_CATEGORY,
+  NEW_SAVED_CATEGORY,
   readDraft,
   usualFrequency,
   type DraftErrors,
   type Frequency,
   type ItemDraft,
+  type TextField,
 } from './item-draft';
+import { PaycheckFields } from './PaycheckFields';
 
 interface Props {
-  /** The item to edit, or which kind to add. */
-  editing: Item | Kind;
+  /** The item to edit, or which list to add to. */
+  editing: Item | Section;
   today: IsoDate;
   customCategories: readonly Category[];
-  onSave: (item: NewItem, newCategory?: string) => void;
+  onSave: (item: NewItem, newCategory?: NewCategory) => void;
 }
+
+const GROUP_LABELS = { income: 'Income', spending: 'Spending', saved: 'Savings and investments' };
 
 export function ItemForm({ editing, today, customCategories, onSave }: Props) {
   const original = typeof editing === 'string' ? undefined : editing;
   const [draft, setDraft] = useState<ItemDraft>(() => {
-    if (typeof editing === 'string') return emptyDraft(editing, today);
+    if (typeof editing === 'string') {
+      return emptyDraft(editing === 'income' ? 'income' : 'expense', today);
+    }
     const { id } = findCategory(editing.categoryId, editing.kind, customCategories);
     return { ...draftOf(editing), categoryId: id };
   });
   /** Once someone sets how often, choosing a category no longer changes it. */
   const [frequencyChosen, setFrequencyChosen] = useState(original !== undefined);
   const [errors, setErrors] = useState<DraftErrors>({});
+  const [payOpen, setPayOpen] = useState(original?.paycheck !== undefined);
   const form = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -44,24 +53,36 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
   const set = (change: Partial<ItemDraft>) => setDraft((d) => ({ ...d, ...change }));
   const chooseCategory = (categoryId: string) =>
     set({ categoryId, ...(!frequencyChosen && { frequency: usualFrequency(categoryId) }) });
+  /** Editing can move an expense to savings, or back. */
+  const sections: Section[] = original
+    ? original.kind === 'income'
+      ? ['income']
+      : ['spending', 'saved']
+    : [editing as Section];
   /** The name an item gets if none is typed. */
-  const categoryName =
-    draft.categoryId === NEW_CATEGORY
-      ? draft.newCategory
-      : draft.categoryId && findCategory(draft.categoryId, draft.kind, customCategories).name;
+  const categoryName = isNewCategory(draft.categoryId)
+    ? draft.newCategory
+    : draft.categoryId && findCategory(draft.categoryId, draft.kind, customCategories).name;
   /** Everything a text-like input needs, for the draft field of the same name. */
-  const input = (field: keyof ItemDraft) => ({
+  const input = (field: TextField) => ({
     ...describedBy(`item-${field}`, errors[field]),
     value: draft[field],
     autoComplete: 'off',
     onInput: (e: { currentTarget: { value: string } }) => set({ [field]: e.currentTarget.value }),
   });
-  const field = (name: keyof ItemDraft, label: string) => ({
+  const field = (name: TextField, label: string) => ({
     id: `item-${name}`,
     label,
     error: errors[name],
   });
   const once = draft.frequency === 'once';
+  const income = draft.kind === 'income';
+  const amountField = income && draft.payMode === 'stub' ? 'gross' : 'amount';
+  const amountLabel = !income
+    ? 'Amount ($)'
+    : amountField === 'gross'
+      ? 'Gross pay ($)'
+      : 'Take-home amount ($)';
 
   return (
     <form
@@ -71,8 +92,13 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
       onSubmit={(e) => {
         e.preventDefault();
         const result = readDraft(draft, customCategories, original);
-        if (result.errors) setErrors(result.errors);
-        else onSave(result.item, result.newCategory);
+        if (result.errors) {
+          setErrors(result.errors);
+          // A mistake inside a closed section couldn't be seen.
+          if (Object.keys(result.errors).some((k) => /^(retirement|match|deduction)/.test(k))) {
+            setPayOpen(true);
+          }
+        } else onSave(result.item, result.newCategory);
       }}
     >
       <Field {...field('categoryId', 'Category')}>
@@ -82,15 +108,29 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
           onChange={(e) => chooseCategory(e.currentTarget.value)}
         >
           {!draft.categoryId && <option value="">Choose one…</option>}
-          {categoriesFor(draft.kind, customCategories).map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-          <option value={NEW_CATEGORY}>New category…</option>
+          {sections.map((section) => {
+            const options = (
+              <>
+                {categoriesIn(section, customCategories).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+                <option value={section === 'saved' ? NEW_SAVED_CATEGORY : NEW_CATEGORY}>
+                  New category…
+                </option>
+              </>
+            );
+            if (sections.length === 1) return options;
+            return (
+              <optgroup key={section} label={GROUP_LABELS[section]}>
+                {options}
+              </optgroup>
+            );
+          })}
         </select>
       </Field>
-      {draft.categoryId === NEW_CATEGORY && (
+      {isNewCategory(draft.categoryId) && (
         <Field {...field('newCategory', 'New category name')}>
           <input {...input('newCategory')} type="text" maxLength={MAX_NAME} />
         </Field>
@@ -99,10 +139,8 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
         <input {...input('name')} type="text" maxLength={MAX_NAME} placeholder={categoryName} />
       </Field>
       <div class="field-row">
-        <Field
-          {...field('amount', draft.kind === 'income' ? 'Take-home amount ($)' : 'Amount ($)')}
-        >
-          <input {...input('amount')} type="text" inputMode="decimal" placeholder="0.00" />
+        <Field {...field(amountField, amountLabel)}>
+          <input {...input(amountField)} type="text" inputMode="decimal" placeholder="0.00" />
         </Field>
         <Field {...field('frequency', 'How often')}>
           <select
@@ -169,6 +207,15 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
           </Field>
         )}
       </div>
+      {income && (
+        <PaycheckFields
+          draft={draft}
+          errors={errors}
+          open={payOpen}
+          onOpen={setPayOpen}
+          onChange={set}
+        />
+      )}
       <Field {...field('note', 'Note (optional)')}>
         <input {...input('note')} type="text" maxLength={MAX_NOTE} />
       </Field>

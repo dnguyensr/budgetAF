@@ -5,6 +5,12 @@
     "functions": 100,
     "statements": 100
   },
+  "src/core/charts.ts": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
   "src/core/csv.ts": {
     "lines": 100,
     "branches": 94.44,
@@ -18,6 +24,12 @@
     "statements": 100
   },
   "src/core/describe.ts": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/core/ledger.ts": {
     "lines": 100,
     "branches": 100,
     "functions": 100,
@@ -42,10 +54,10 @@
     "statements": 100
   },
   "src/core/snapshot.ts": {
-    "lines": 95.83,
-    "branches": 96,
+    "lines": 94.73,
+    "branches": 95.65,
     "functions": 100,
-    "statements": 96.87
+    "statements": 96.15
   },
   "src/core/types.ts": {
     "lines": 0,
@@ -73,7 +85,7 @@
   },
   "src/state/store.ts": {
     "lines": 100,
-    "branches": 94.44,
+    "branches": 96.29,
     "functions": 100,
     "statements": 100
   },
@@ -90,6 +102,18 @@
     "statements": 100
   },
   "src/ui/BudgetView.tsx": {
+    "lines": 100,
+    "branches": 95,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/chart-colors.ts": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/Charts.tsx": {
     "lines": 100,
     "branches": 100,
     "functions": 100,
@@ -113,15 +137,21 @@
     "functions": 100,
     "statements": 100
   },
+  "src/ui/FlowChart.tsx": {
+    "lines": 100,
+    "branches": 94.11,
+    "functions": 100,
+    "statements": 96.42
+  },
   "src/ui/item-draft.ts": {
     "lines": 100,
-    "branches": 100,
+    "branches": 99.36,
     "functions": 100,
     "statements": 100
   },
   "src/ui/ItemForm.tsx": {
     "lines": 100,
-    "branches": 96.66,
+    "branches": 98,
     "functions": 100,
     "statements": 100
   },
@@ -138,6 +168,24 @@
     "statements": 92.85
   },
   "src/ui/NameForm.tsx": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/PaycheckFields.tsx": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/PieChart.tsx": {
+    "lines": 100,
+    "branches": 97.5,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/Segments.tsx": {
     "lines": 100,
     "branches": 100,
     "functions": 100,

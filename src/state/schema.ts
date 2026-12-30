@@ -17,6 +17,7 @@ export const MAX_NOTE = 300;
 export const MAX_INTERVAL = 120;
 export const MAX_BUDGETS = 50;
 export const MAX_ITEMS = 500;
+export const MAX_DEDUCTIONS = 30;
 const MAX_CHANGES = 100;
 
 const Id = z.string().check(z.regex(/^[a-z0-9-]{1,64}$/));
@@ -54,6 +55,26 @@ const ScheduleSchema = z.discriminatedUnion('type', [
   }),
 ]);
 
+const PaycheckSchema = z.object({
+  deductions: z
+    .array(
+      z.object({
+        name: Name,
+        type: z.enum([
+          'tax',
+          'retirement-pre',
+          'retirement-post',
+          'hsa',
+          'other-pre',
+          'other-post',
+        ]),
+        amount: Amount,
+      }),
+    )
+    .check(z.maxLength(MAX_DEDUCTIONS)),
+  match: z.exactOptional(Amount),
+});
+
 const ItemSchema = z.object({
   id: Id,
   name: Name,
@@ -63,6 +84,7 @@ const ItemSchema = z.object({
   end: z.exactOptional(DateText),
   paused: z.exactOptional(z.boolean()),
   note: z.exactOptional(z.string().check(z.maxLength(MAX_NOTE))),
+  paycheck: z.exactOptional(PaycheckSchema),
 });
 
 const ScopeSchema = z
@@ -93,7 +115,12 @@ const BudgetSchema = z.object({
     .check(z.maxLength(MAX_ITEMS), z.refine(uniqueIds, 'has duplicate items')),
 });
 
-const CategorySchema = z.object({ id: Id, name: Name, kind: Kind });
+const CategorySchema = z.object({
+  id: Id,
+  name: Name,
+  kind: Kind,
+  saves: z.exactOptional(z.literal(true)),
+});
 
 export const SavedStateSchema = z.object({
   app: z.literal('budgetaf'),

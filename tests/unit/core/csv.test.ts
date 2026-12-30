@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
+import { ledger, totals } from '../../../src/core/ledger';
 import { paymentsCsv, summaryCsv } from '../../../src/core/csv';
-import { averagePer, totals } from '../../../src/core/snapshot';
+import { averagePer } from '../../../src/core/snapshot';
 import type { Item } from '../../../src/core/types';
 import { rent, TODAY } from '../helpers';
 
@@ -25,12 +26,22 @@ describe('summaryCsv', () => {
     ]);
   });
 
+  it('tells savings from expenses', () => {
+    expect(lines(summary(rent({ categoryId: 'savings', name: 'Rainy day' })))[1]).toMatch(
+      /^Savings,Savings,Rainy day,-1800.00/,
+    );
+  });
+
   it('adds up to what is left', () => {
     const items = [pay, rent(), rent({ id: 'x', paused: true })];
     const sum = lines(summary(...items))
       .slice(1)
       .reduce((total, line) => total + Number(line.split(',')[7]), 0);
-    expect(sum * 100).toBeCloseTo(totals(items, (i) => averagePer('year', i, whole, TODAY)).left);
+    const all = ledger(items, [], (i) => ({
+      amount: averagePer('year', i, whole, TODAY),
+      times: 0,
+    }));
+    expect(sum * 100).toBeCloseTo(totals(all).left);
   });
 
   it('says why something is not in the averages, without writing -0', () => {

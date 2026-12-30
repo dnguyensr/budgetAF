@@ -13,7 +13,9 @@ const exact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD
 
 /** Rounds half away from zero, so a cost and a refund of the same size look the same. */
 function round(value: number): number {
-  const rounded = Math.sign(value) * Math.round(Math.abs(value));
+  // Averages carry tiny errors, so an exact half can arrive as 0.4999999999. Those are dropped first.
+  const clean = Number(Math.abs(value).toFixed(6));
+  const rounded = Math.sign(value) * Math.round(clean);
   // Normalise -0 so it never shows as "-$0".
   return rounded === 0 ? 0 : rounded;
 }

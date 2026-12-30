@@ -115,8 +115,8 @@ describe('items', () => {
 describe("the user's own categories", () => {
   it('are created with an item, reused by name, and go with the last item', () => {
     const { store } = setup(budgetOf([]));
-    store.saveItem('home', withoutId(rent({ name: 'Vet' })), undefined, ' Pets ');
-    store.saveItem('home', withoutId(rent({ name: 'Food' })), undefined, 'pets');
+    store.saveItem('home', withoutId(rent({ name: 'Vet' })), undefined, { name: ' Pets ' });
+    store.saveItem('home', withoutId(rent({ name: 'Food' })), undefined, { name: 'pets' });
     expect(store.state.value.categories).toEqual([{ id: 'id1', name: 'Pets', kind: 'expense' }]);
     expect(items(store).map((i) => i.categoryId)).toEqual(['id1', 'id1']);
     for (const item of items(store)) store.deleteItem('home', item);
@@ -125,9 +125,20 @@ describe("the user's own categories", () => {
     expect(store.state.value.categories).toHaveLength(1);
   });
 
+  it('keep spending and savings of the same name apart', () => {
+    const { store } = setup(budgetOf([]));
+    store.saveItem('home', withoutId(rent()), undefined, { name: 'Car' });
+    store.saveItem('home', withoutId(rent()), undefined, { name: 'car', saves: true });
+    expect(store.state.value.categories).toMatchObject([
+      { name: 'Car' },
+      { name: 'car', saves: true },
+    ]);
+    expect(store.state.value.categories[0]).not.toHaveProperty('saves');
+  });
+
   it('use a default of the same name', () => {
     const { store } = setup(budgetOf([]));
-    store.saveItem('home', withoutId(rent()), undefined, 'groceries');
+    store.saveItem('home', withoutId(rent()), undefined, { name: 'groceries' });
     expect(items(store)[0]?.categoryId).toBe('groceries');
     expect(store.state.value.categories).toEqual([]);
   });
@@ -142,7 +153,7 @@ describe('importing', () => {
 
   it('adds budgets next to the current ones, with new IDs and shared categories', () => {
     const { store, saved } = setup(budgetOf([]));
-    store.saveItem('home', withoutId(rent()), undefined, 'Pets');
+    store.saveItem('home', withoutId(rent()), undefined, { name: 'Pets' });
     const before = store.state.value;
     const mine = before.categories[0]?.id;
     store.addImported(file);

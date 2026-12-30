@@ -5,6 +5,8 @@ import { parseSaved } from '../../../src/state/schema';
 import {
   draftOf,
   emptyDraft,
+  switchPayMode,
+  takeHome,
   FREQUENCIES,
   readDraft,
   type ItemDraft,
@@ -61,7 +63,13 @@ describe('readDraft', () => {
   });
 
   it('passes on a new category name', () => {
-    expect(read({ categoryId: 'new', newCategory: ' Pets ' }).newCategory).toBe('Pets');
+    expect(read({ categoryId: 'new', newCategory: ' Pets ' }).newCategory).toEqual({
+      name: 'Pets',
+    });
+    expect(read({ categoryId: 'new-saved', newCategory: 'Boat' }).newCategory).toEqual({
+      name: 'Boat',
+      saves: true,
+    });
   });
 
   it.each<[Partial<ItemDraft>, (keyof ItemDraft)[]]>([
@@ -124,6 +132,18 @@ it('never accepts something that could not be loaded again', () => {
     categoryId: fc.constantFrom('housing', 'paycheck'),
     newCategory: text,
     note: fc.string({ maxLength: 400 }),
+    payMode: fc.constantFrom('quick' as const, 'stub' as const),
+    retirement: fc.constantFrom('', '100', 'x'),
+    match: fc.constantFrom('', '0', '50'),
+    gross: fc.oneof(text, fc.integer({ min: 1 }).map(String)),
+    deductions: fc.array(
+      fc.record({
+        name: text,
+        type: fc.constantFrom('tax' as const, 'hsa' as const),
+        amount: fc.constantFrom('', '10', '0.01'),
+      }),
+      { maxLength: 4 },
+    ),
   });
   let accepted = 0;
   fc.assert(
@@ -138,4 +158,87 @@ it('never accepts something that could not be loaded again', () => {
   );
   // Guards the test itself: it proves nothing if every draft was refused.
   expect(accepted).toBeGreaterThan(50);
+});
+
+describe('paycheck details', () => {
+  const income = (change: Partial<ItemDraft>) => ({
+    ...emptyDraft('income', TODAY),
+    amount: '2000',
+    ...change,
+  });
+  const saved = (d: ItemDraft): Item => {
+    const result = readDraft(d, []);
+    if (result.errors) throw new Error(JSON.stringify(result.errors));
+    return { ...result.item, id: 'pay' };
+  };
+  const stub = income({ payMode: 'stub', gross: '3000', match: '150' });
+  stub.deductions = [
+    { name: 'Federal', type: 'tax', amount: '500.25' },
+    { name: ' ', type: 'hsa', amount: '99.75' },
+    { name: 'State', type: 'tax', amount: '' },
+  ];
+
+  it('keeps take-home as the amount and saves the two optional boxes', () => {
+    expect(saved(income({}))).not.toHaveProperty('paycheck');
+    const item = saved(income({ retirement: '300', match: '150' }));
+    expect(item.schedule).toMatchObject({ amount: 200000 });
+    expect(item.paycheck).toEqual({
+      deductions: [{ name: 'Retirement', type: 'retirement-pre', amount: 30000 }],
+      match: 15000,
+    });
+    expect(draftOf(item)).toMatchObject({
+      payMode: 'quick',
+      retirement: '300.00',
+      match: '150.00',
+    });
+  });
+
+  it('works out take-home from a pay stub, leaving out blank rows', () => {
+    expect(takeHome(stub)).toBe(240000);
+    const item = saved(stub);
+    expect(item.schedule).toMatchObject({ amount: 240000 });
+    expect(item.paycheck?.deductions).toEqual([
+      { name: 'Federal', type: 'tax', amount: 50025 },
+      { name: 'Deduction', type: 'hsa', amount: 9975 },
+    ]);
+    const reopened = draftOf(item);
+    expect(reopened).toMatchObject({ payMode: 'stub', gross: '3,000.00' });
+    expect(saved(reopened)).toEqual(item);
+  });
+
+  it('reopens an employer match on its own', () => {
+    expect(draftOf(saved(income({ match: '50' })))).toMatchObject({
+      payMode: 'quick',
+      retirement: '',
+      match: '50.00',
+    });
+  });
+
+  it('carries amounts over when switching, without losing the pay stub', () => {
+    const quick = income({ retirement: '300' });
+    const toStub = { ...quick, ...switchPayMode(quick) };
+    expect(toStub).toMatchObject({ payMode: 'stub', gross: '2,300.00' });
+    expect(takeHome(toStub)).toBe(200000);
+    const back = { ...stub, ...switchPayMode(stub) };
+    expect(back).toMatchObject({ payMode: 'quick', amount: '2,400.00' });
+    expect(back.deductions).toBe(stub.deductions);
+    expect(switchPayMode(back)).toEqual({ payMode: 'stub' });
+    expect(switchPayMode(income({ amount: '' }))).toMatchObject({ gross: '' });
+    expect(switchPayMode(income({ payMode: 'stub', gross: 'x' }))).toEqual({ payMode: 'quick' });
+  });
+
+  it.each<[Partial<ItemDraft>, string[]]>([
+    [{ retirement: 'x', match: '-1' }, ['match', 'retirement']],
+    [{ payMode: 'stub', gross: '' }, ['gross']],
+    [
+      { payMode: 'stub', gross: '10', deductions: [{ name: 'a', type: 'tax', amount: '10' }] },
+      ['gross'],
+    ],
+    [
+      { payMode: 'stub', gross: '10', deductions: [{ name: 'a', type: 'tax', amount: 'x' }] },
+      ['deduction-0'],
+    ],
+  ])('explains what is wrong with %j', (change, fields) => {
+    expect(Object.keys(readDraft(income(change), []).errors ?? {}).sort()).toEqual(fields);
+  });
 });
