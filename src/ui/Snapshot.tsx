@@ -4,10 +4,9 @@ import { formatRange } from '../core/describe';
 import type { Totals } from '../core/ledger';
 import { formatDollars } from '../core/money';
 import type { IsoDate } from '../core/types';
+import type { Mode } from '../core/view';
 import type { DueWindow, Window } from '../core/window';
 import { Segments } from './Segments';
-
-export type Mode = 'average' | 'due';
 
 const MODES: { id: Mode; label: string }[] = [
   { id: 'average', label: 'Average' },

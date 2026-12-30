@@ -71,6 +71,12 @@
     "functions": 0,
     "statements": 0
   },
+  "src/core/view.ts": {
+    "lines": 100,
+    "branches": 93.75,
+    "functions": 100,
+    "statements": 100
+  },
   "src/core/window.ts": {
     "lines": 100,
     "branches": 100,
@@ -127,7 +133,7 @@
   },
   "src/ui/BudgetView.tsx": {
     "lines": 100,
-    "branches": 94.33,
+    "branches": 94.59,
     "functions": 100,
     "statements": 100
   },

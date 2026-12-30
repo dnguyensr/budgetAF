@@ -2,7 +2,7 @@
   "name": "budgetaf",
   "version": "0.1.0",
   "private": true,
-  "description": "A private monthly budget that runs entirely in your browser.",
+  "description": "A private budget that runs entirely in your browser: what your life costs per week, month and year.",
   "license": "GPL-3.0-or-later",
   "author": "Daniel Nguyen",
   "repository": {

@@ -2,7 +2,7 @@
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 
-A private monthly budget that runs entirely in your browser.
+A private budget that runs entirely in your browser: what your life costs per week, month and year.
 
 **Status:** early development. Try it at <https://dnguyensr.github.io/budgetAF/>.
 

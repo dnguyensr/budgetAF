@@ -1,0 +1,181 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* Forms */
+.form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.field label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.field input,
+.field select,
+.deduction input,
+.deduction select,
+.pay-line input,
+.pay-line select {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--target);
+  padding: 6px 10px;
+  /* 16px or iPhones zoom in when a field gets focus. */
+  font: inherit;
+  font-size: 1rem;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.field [aria-invalid],
+.deduction [aria-invalid],
+.pay-line [aria-invalid] {
+  border-color: var(--bad);
+}
+
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.field-row .field {
+  flex: 1 1 11rem;
+}
+
+summary {
+  min-height: var(--target);
+  align-content: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.extra .form {
+  align-items: flex-start;
+}
+
+.extra .form > .field,
+.deduction {
+  align-self: stretch;
+}
+
+/* A pay stub's lines, then its totals */
+.pay-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.pay-group legend {
+  padding: 0 0 6px;
+  font-weight: 600;
+}
+
+.pay-group .link-button {
+  align-self: flex-start;
+  min-height: var(--target);
+}
+
+.pay-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8rem;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.pay-line .error {
+  grid-column: 1 / -1;
+}
+
+.pay-summary {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.pay-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pay-summary dd {
+  margin: 0;
+  text-align: end;
+}
+
+.pay-net {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-weight: 700;
+}
+
+.deduction {
+  display: grid;
+  grid-template-columns: 1fr 7rem;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 12px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+}
+
+.deduction .error {
+  grid-column: 1 / -1;
+}
+
+.payments {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.payments legend {
+  padding: 0 0 4px;
+  font-weight: 600;
+}
+
+.payment-amount {
+  align-self: center;
+  font-weight: 700;
+  text-align: end;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--target);
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
