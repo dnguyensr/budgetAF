@@ -66,16 +66,19 @@ test('keyboard only: add an expense and delete it', async ({ page, browserName }
   await page.keyboard.press('Enter');
   // Focus starts on Close, the dialog's first button.
   await page.keyboard.press('Tab');
-  await page.keyboard.type('Rent');
+  await page.keyboard.type('Housing');
+  await expect(page.getByLabel('Category')).toHaveValue('housing');
+  await page.keyboard.press('Tab');
+  // No name: it takes the category's.
   await page.keyboard.press('Tab');
   await page.keyboard.type('1800');
   await page.keyboard.press('Enter');
   await expectTotals(page, '$0', '$1,800', '$1,800');
-  await tabTo('Delete Rent');
+  await tabTo('Delete Housing');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('item-Rent')).toBeVisible();
+  await expect(page.getByTestId('item-Housing')).toBeVisible();
 });
 
 test('works when the browser blocks storage', async ({ page }) => {
@@ -99,7 +102,7 @@ test('on a small phone, submitting with mistakes scrolls back to the first one',
   await startBudget(page);
   await page.getByRole('button', { name: 'Add an expense' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
-  const name = page.getByLabel('Name', { exact: true });
-  await expect(name).toBeFocused();
-  await expect(name).toBeInViewport();
+  const category = page.getByLabel('Category');
+  await expect(category).toBeFocused();
+  await expect(category).toBeInViewport();
 });

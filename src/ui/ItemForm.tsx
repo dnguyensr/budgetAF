@@ -11,6 +11,7 @@ import {
   FREQUENCIES,
   NEW_CATEGORY,
   readDraft,
+  usualFrequency,
   type DraftErrors,
   type Frequency,
   type ItemDraft,
@@ -31,6 +32,8 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
     const { id } = findCategory(editing.categoryId, editing.kind, customCategories);
     return { ...draftOf(editing), categoryId: id };
   });
+  /** Once someone sets how often, choosing a category no longer changes it. */
+  const [frequencyChosen, setFrequencyChosen] = useState(original !== undefined);
   const [errors, setErrors] = useState<DraftErrors>({});
   const form = useRef<HTMLFormElement>(null);
 
@@ -39,6 +42,13 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
   }, [errors]);
 
   const set = (change: Partial<ItemDraft>) => setDraft((d) => ({ ...d, ...change }));
+  const chooseCategory = (categoryId: string) =>
+    set({ categoryId, ...(!frequencyChosen && { frequency: usualFrequency(categoryId) }) });
+  /** The name an item gets if none is typed. */
+  const categoryName =
+    draft.categoryId === NEW_CATEGORY
+      ? draft.newCategory
+      : draft.categoryId && findCategory(draft.categoryId, draft.kind, customCategories).name;
   /** Everything a text-like input needs, for the draft field of the same name. */
   const input = (field: keyof ItemDraft) => ({
     ...describedBy(`item-${field}`, errors[field]),
@@ -60,13 +70,33 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        const result = readDraft(draft, original);
+        const result = readDraft(draft, customCategories, original);
         if (result.errors) setErrors(result.errors);
         else onSave(result.item, result.newCategory);
       }}
     >
-      <Field {...field('name', 'Name')}>
-        <input {...input('name')} type="text" maxLength={MAX_NAME} />
+      <Field {...field('categoryId', 'Category')}>
+        <select
+          {...describedBy('item-categoryId', errors.categoryId)}
+          value={draft.categoryId}
+          onChange={(e) => chooseCategory(e.currentTarget.value)}
+        >
+          {!draft.categoryId && <option value="">Choose one…</option>}
+          {categoriesFor(draft.kind, customCategories).map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+          <option value={NEW_CATEGORY}>New category…</option>
+        </select>
+      </Field>
+      {draft.categoryId === NEW_CATEGORY && (
+        <Field {...field('newCategory', 'New category name')}>
+          <input {...input('newCategory')} type="text" maxLength={MAX_NAME} />
+        </Field>
+      )}
+      <Field {...field('name', 'Name (optional)')}>
+        <input {...input('name')} type="text" maxLength={MAX_NAME} placeholder={categoryName} />
       </Field>
       <div class="field-row">
         <Field
@@ -78,7 +108,10 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
           <select
             id="item-frequency"
             value={draft.frequency}
-            onChange={(e) => set({ frequency: e.currentTarget.value as Frequency })}
+            onChange={(e) => {
+              setFrequencyChosen(true);
+              set({ frequency: e.currentTarget.value as Frequency });
+            }}
           >
             {FREQUENCIES.map((f) => (
               <option key={f.id} value={f.id}>
@@ -136,25 +169,6 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
           </Field>
         )}
       </div>
-      <Field {...field('categoryId', 'Category')}>
-        <select
-          id="item-categoryId"
-          value={draft.categoryId}
-          onChange={(e) => set({ categoryId: e.currentTarget.value })}
-        >
-          {categoriesFor(draft.kind, customCategories).map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-          <option value={NEW_CATEGORY}>New category…</option>
-        </select>
-      </Field>
-      {draft.categoryId === NEW_CATEGORY && (
-        <Field {...field('newCategory', 'New category name')}>
-          <input {...input('newCategory')} type="text" maxLength={MAX_NAME} />
-        </Field>
-      )}
       <Field {...field('note', 'Note (optional)')}>
         <input {...input('note')} type="text" maxLength={MAX_NOTE} />
       </Field>

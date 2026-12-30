@@ -27,10 +27,12 @@ export async function addItem(
 ) {
   await page.getByRole('button', { name: `Add ${kind}`, exact: true }).click();
   const form = page.getByRole('dialog');
-  await form.getByLabel('Name', { exact: true }).fill(item.name);
+  if (kind === 'an expense') {
+    await form.getByLabel('Category').selectOption(item.category ?? 'Housing');
+  }
+  await form.getByLabel('Name (optional)').fill(item.name);
   await form.getByLabel(/mount \(\$\)/).fill(item.amount);
   if (item.often) await form.getByLabel('How often').selectOption(item.often);
-  if (item.category) await form.getByLabel('Category').selectOption(item.category);
   await form.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(form).toBeHidden();
 }

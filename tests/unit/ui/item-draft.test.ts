@@ -14,12 +14,13 @@ import { budgetOf, rent, savedWith, TODAY, withoutId } from '../helpers';
 
 const draft = (change: Partial<ItemDraft> = {}): ItemDraft => ({
   ...emptyDraft('expense', TODAY),
+  categoryId: 'housing',
   name: 'Rent',
   amount: '1,800',
   ...change,
 });
 const read = (change: Partial<ItemDraft>, original?: Item) => {
-  const result = readDraft(draft(change), original);
+  const result = readDraft(draft(change), [], original);
   if (result.errors) throw new Error(JSON.stringify(result.errors));
   return result;
 };
@@ -48,12 +49,23 @@ describe('readDraft', () => {
     expect(read({ frequency: 'once', end: '2020-01-01' }).item).not.toHaveProperty('end');
   });
 
+  it('names an item after its category when no name is typed', () => {
+    const pets = { id: 'x1', name: 'Pets', kind: 'expense' as const };
+    const name = (change: Partial<ItemDraft>) => {
+      const result = readDraft(draft({ name: ' ', ...change }), [pets]);
+      return result.errors ?? result.item.name;
+    };
+    expect(name({ categoryId: 'groceries' })).toBe('Groceries');
+    expect(name({ categoryId: 'x1' })).toBe('Pets');
+    expect(name({ categoryId: 'new', newCategory: ' Garden ' })).toBe('Garden');
+  });
+
   it('passes on a new category name', () => {
     expect(read({ categoryId: 'new', newCategory: ' Pets ' }).newCategory).toBe('Pets');
   });
 
   it.each<[Partial<ItemDraft>, (keyof ItemDraft)[]]>([
-    [{ name: '  ', amount: '' }, ['name', 'amount']],
+    [{ categoryId: '', amount: '' }, ['categoryId', 'amount']],
     [{ amount: '0' }, ['amount']],
     [{ amount: '12.345' }, ['amount']],
     [{ date: '' }, ['date']],
@@ -66,7 +78,7 @@ describe('readDraft', () => {
     [{ frequency: 'semiMonthly', day1: '0', day2: '32' }, ['day1', 'day2']],
     [{ frequency: 'semiMonthly', day1: '5', day2: ' 5' }, ['day2']],
   ])('explains what is wrong with %j', (change, fields) => {
-    const { errors } = readDraft(draft(change));
+    const { errors } = readDraft(draft(change), []);
     expect(Object.keys(errors ?? {}).sort()).toEqual([...fields].sort());
   });
 });
@@ -89,7 +101,7 @@ describe('editing', () => {
     const item = rent({ schedule, note: 'n', paused: true });
     const once = schedule.type === 'once';
     const original = once ? item : { ...item, end: '2028-01-01' };
-    const result = readDraft(draftOf(original), original);
+    const result = readDraft(draftOf(original), [], original);
     expect(result.errors).toBeUndefined();
     expect(result).toEqual({ item: withoutId(original) });
   });
@@ -116,7 +128,7 @@ it('never accepts something that could not be loaded again', () => {
   let accepted = 0;
   fc.assert(
     fc.property(drafts, (d) => {
-      const result = readDraft(d);
+      const result = readDraft(d, []);
       if (result.errors) return;
       accepted++;
       const state = savedWith(budgetOf([{ ...result.item, id: 'x' }]));

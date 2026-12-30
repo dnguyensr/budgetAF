@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** The item form's text fields, and turning them into an item (or a list of what's wrong). */
+import { findCategory, type Category } from '../core/categories';
 import { isIsoDate } from '../core/dates';
 import { formatExact, parseAmount } from '../core/money';
 import { scheduleStart } from '../core/occurrences';
@@ -24,8 +25,24 @@ export const FREQUENCIES = [
 
 export type Frequency = (typeof FREQUENCIES)[number]['id'];
 
+/** Categories that usually don't happen monthly. */
+const USUAL_FREQUENCY: Partial<Record<string, Frequency>> = {
+  paycheck: 'week2',
+  groceries: 'week1',
+  dining: 'week1',
+};
+
+/** A starting guess for how often something in this category happens. */
+export function usualFrequency(categoryId: string): Frequency {
+  return USUAL_FREQUENCY[categoryId] ?? 'month1';
+}
+
 export interface ItemDraft {
   kind: Kind;
+  /** Empty until one is chosen, or NEW_CATEGORY. */
+  categoryId: string;
+  newCategory: string;
+  /** May be left empty: the item is then named after its category. */
   name: string;
   amount: string;
   frequency: Frequency;
@@ -37,8 +54,6 @@ export interface ItemDraft {
   day2: string;
   date: string;
   end: string;
-  categoryId: string;
-  newCategory: string;
   note: string;
 }
 
@@ -48,19 +63,21 @@ export type DraftResult =
   { item: NewItem; newCategory?: string; errors?: undefined } | { errors: DraftErrors };
 
 export function emptyDraft(kind: Kind, today: IsoDate): ItemDraft {
+  // Expenses start without a category, so none gets filed under the wrong one unnoticed.
+  const categoryId = kind === 'income' ? 'paycheck' : '';
   return {
     kind,
+    categoryId,
+    newCategory: '',
     name: '',
     amount: '',
-    frequency: kind === 'income' ? 'week2' : 'month1',
+    frequency: usualFrequency(categoryId),
     interval: '2',
     unit: 'month',
     day1: '1',
     day2: '15',
     date: today,
     end: '',
-    categoryId: kind === 'income' ? 'paycheck' : 'housing',
-    newCategory: '',
     note: '',
   };
 }
@@ -95,10 +112,18 @@ function wholeNumber(text: string, max: number): number | null {
 }
 
 /** `original` is the item being edited; anything the form doesn't show is kept from it. */
-export function readDraft(draft: ItemDraft, original?: Item): DraftResult {
+export function readDraft(
+  draft: ItemDraft,
+  customCategories: readonly Category[],
+  original?: Item,
+): DraftResult {
   const errors: DraftErrors = {};
-  const name = cleanName(draft.name);
-  if (!name) errors.name = 'Enter a name.';
+  if (!draft.categoryId) errors.categoryId = 'Choose a category.';
+  const newCategory = draft.categoryId === NEW_CATEGORY ? cleanName(draft.newCategory) : undefined;
+  if (newCategory === '') errors.newCategory = 'Name the new category.';
+  const name =
+    cleanName(draft.name) ||
+    (newCategory ?? findCategory(draft.categoryId, draft.kind, customCategories).name);
 
   const amount = parseAmount(draft.amount);
   if (!amount) errors.amount = 'Enter an amount above zero, like 1,250 or 12.95.';
@@ -108,9 +133,6 @@ export function readDraft(draft: ItemDraft, original?: Item): DraftResult {
   const end = once ? '' : draft.end;
   if (end && !isIsoDate(end)) errors.end = 'Enter a full date, or leave this empty.';
   else if (end && end < draft.date) errors.end = 'This is before the first date.';
-
-  const newCategory = draft.categoryId === NEW_CATEGORY ? cleanName(draft.newCategory) : undefined;
-  if (newCategory === '') errors.newCategory = 'Name the new category.';
 
   const start = draft.date;
   const changes =

@@ -85,13 +85,13 @@ describe('items', () => {
   it('adds an expense in a new category', () => {
     show([budgetOf([])]);
     click('Add an expense');
-    type('Name', 'Vet plan');
+    choose('Category', 'new');
+    type('New category name', 'Pets');
+    type('Name (optional)', 'Vet plan');
     type('Amount ($)', '90');
     choose('How often', 'custom');
     type('Every', '2');
     choose('Weeks or months', 'month');
-    choose('Category', 'new');
-    type('New category name', 'Pets');
     type('Note (optional)', 'Both cats');
     click('Add');
     const row = within(screen.getByTestId('item-Vet plan'));
@@ -103,7 +103,7 @@ describe('items', () => {
   it('adds semi-monthly income with an end date', () => {
     show([budgetOf([])]);
     click('Add income');
-    type('Name', 'Pay');
+    type('Name (optional)', 'Pay');
     type('Take-home amount ($)', '2500');
     choose('How often', 'semiMonthly');
     type('First day of the month', '5');
@@ -118,10 +118,42 @@ describe('items', () => {
     show([budgetOf([])]);
     click('Add an expense');
     click('Add');
-    const name = screen.getByLabelText('Name');
-    expect(document.activeElement).toBe(name);
-    expect(name.getAttribute('aria-describedby')).toBe('item-name-error');
+    const category = screen.getByLabelText('Category');
+    expect(document.activeElement).toBe(category);
+    expect(category.getAttribute('aria-describedby')).toBe('item-categoryId-error');
+    expect(screen.getByText('Choose a category.')).toBeTruthy();
     expect(screen.getByText(/Enter an amount above zero/)).toBeTruthy();
+  });
+
+  it('needs only a category and an amount, and suggests the rest', () => {
+    show([budgetOf([])]);
+    click('Add an expense');
+    const often = screen.getByLabelText('How often') as HTMLSelectElement;
+    const name = screen.getByLabelText('Name (optional)') as HTMLInputElement;
+    expect(name.placeholder).toBe('');
+    choose('Category', 'groceries');
+    expect(often.value).toBe('week1');
+    expect(name.placeholder).toBe('Groceries');
+    choose('Category', 'housing');
+    expect(often.value).toBe('month1');
+    choose('Category', 'groceries');
+    type('Amount ($)', '125');
+    click('Add');
+    expect(screen.getByText('$125.00 every week')).toBeTruthy();
+    expect(screen.getByTestId('item-Groceries')).toBeTruthy();
+  });
+
+  it('never changes how often once you have set it', () => {
+    show([budgetOf([rent()])]);
+    const often = () => (screen.getByLabelText('How often') as HTMLSelectElement).value;
+    click('Add an expense');
+    choose('How often', 'month3');
+    choose('Category', 'groceries');
+    expect(often()).toBe('month3');
+    click('Close');
+    click('Edit Rent');
+    choose('Category', 'groceries');
+    expect(often()).toBe('month1');
   });
 
   it('edits in place', () => {
