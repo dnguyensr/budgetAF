@@ -1,0 +1,299 @@
+[
+  {
+    "name": "monthly rent for a year",
+    "schedule": {
+      "type": "every",
+      "unit": "month",
+      "interval": 1,
+      "start": "2026-01-01",
+      "amount": 180000
+    },
+    "from": "2026-01-01",
+    "to": "2026-12-31",
+    "count": 12,
+    "total": 2160000,
+    "first": "2026-01-01",
+    "last": "2026-12-01"
+  },
+  {
+    "name": "biweekly pay in a 26-paycheck year",
+    "schedule": {
+      "type": "every",
+      "unit": "week",
+      "interval": 2,
+      "start": "2026-01-09",
+      "amount": 200000
+    },
+    "from": "2026-01-01",
+    "to": "2026-12-31",
+    "count": 26,
+    "total": 5200000,
+    "first": "2026-01-09",
+    "last": "2026-12-25"
+  },
+  {
+    "name": "biweekly pay in a 27-paycheck year",
+    "schedule": {
+      "type": "every",
+      "unit": "week",
+      "interval": 2,
+      "start": "2026-01-01",
+      "amount": 200000
+    },
+    "from": "2026-01-01",
+    "to": "2026-12-31",
+    "count": 27,
+    "total": 5400000,
+    "first": "2026-01-01",
+    "last": "2026-12-31"
+  },
+  {
+    "name": "a month with three biweekly paydays",
+    "schedule": {
+      "type": "every",
+      "unit": "week",
+      "interval": 2,
+      "start": "2026-01-02",
+      "amount": 200000
+    },
+    "from": "2026-01-01",
+    "to": "2026-01-31",
+    "count": 3,
+    "total": 600000,
+    "first": "2026-01-02",
+    "last": "2026-01-30"
+  },
+  {
+    "name": "weekly groceries in a 53-Thursday year",
+    "schedule": {
+      "type": "every",
+      "unit": "week",
+      "interval": 1,
+      "start": "2026-01-01",
+      "amount": 12550
+    },
+    "from": "2026-01-01",
+    "to": "2026-12-31",
+    "count": 53,
+    "total": 665150,
+    "first": "2026-01-01",
+    "last": "2026-12-31"
+  },
+  {
+    "name": "weekly groceries in a 52-Friday year",
+    "schedule": {
+      "type": "every",
+      "unit": "week",
+      "interval": 1,
+      "start": "2026-01-02",
+      "amount": 12550
+    },
+    "from": "2026-01-01",
+    "to": "2026-12-31",
+    "count": 52,
+    "total": 652600,
+    "first": "2026-01-02",
+    "last": "2026-12-25"
+  },
+  {
+    "name": "semi-monthly pay on the 1st and 15th",
+    "schedule": { "type": "semiMonthly", "days": [1, 15], "start": "2026-01-01", "amount": 250000 },
+    "from": "2026-01-01",
+    "to": "2026-12-31",
+    "count": 24,
+    "total": 6000000,
+    "first": "2026-01-01",
+    "last": "2026-12-15"
+  },
+  {
+    "name": "semi-monthly pay on the 15th and last day, in February",
+    "schedule": {
+      "type": "semiMonthly",
+      "days": [15, 31],
+      "start": "2026-01-01",
+      "amount": 250000
+    },
+    "from": "2026-02-01",
+    "to": "2026-02-28",
+    "count": 2,
+    "total": 500000,
+    "first": "2026-02-15",
+    "last": "2026-02-28"
+  },
+  {
+    "name": "semi-monthly pay starting mid-month",
+    "schedule": { "type": "semiMonthly", "days": [1, 15], "start": "2026-03-10", "amount": 250000 },
+    "from": "2026-01-01",
+    "to": "2026-04-30",
+    "count": 3,
+    "total": 750000,
+    "first": "2026-03-15",
+    "last": "2026-04-15"
+  },
+  {
+    "name": "monthly on the 31st, February of a common year",
+    "schedule": {
+      "type": "every",
+      "unit": "month",
+      "interval": 1,
+      "start": "2026-01-31",
+      "amount": 5000
+    },
+    "from": "2026-02-01",
+    "to": "2026-02-28",
+    "count": 1,
+    "total": 5000,
+    "first": "2026-02-28",
+    "last": "2026-02-28"
+  },
+  {
+    "name": "monthly on the 31st, February of a leap year",
+    "schedule": {
+      "type": "every",
+      "unit": "month",
+      "interval": 1,
+      "start": "2026-01-31",
+      "amount": 5000
+    },
+    "from": "2028-02-01",
+    "to": "2028-02-29",
+    "count": 1,
+    "total": 5000,
+    "first": "2028-02-29",
+    "last": "2028-02-29"
+  },
+  {
+    "name": "monthly on the 31st is back on the 31st in March",
+    "schedule": {
+      "type": "every",
+      "unit": "month",
+      "interval": 1,
+      "start": "2026-01-31",
+      "amount": 5000
+    },
+    "from": "2026-03-01",
+    "to": "2026-03-31",
+    "count": 1,
+    "total": 5000,
+    "first": "2026-03-31",
+    "last": "2026-03-31"
+  },
+  {
+    "name": "quarterly from mid-February",
+    "schedule": {
+      "type": "every",
+      "unit": "month",
+      "interval": 3,
+      "start": "2026-02-15",
+      "amount": 9000
+    },
+    "from": "2026-01-01",
+    "to": "2026-12-31",
+    "count": 4,
+    "total": 36000,
+    "first": "2026-02-15",
+    "last": "2026-11-15"
+  },
+  {
+    "name": "every six months, 6-month insurance paid in full",
+    "schedule": {
+      "type": "every",
+      "unit": "month",
+      "interval": 6,
+      "start": "2026-01-15",
+      "amount": 60000
+    },
+    "from": "2026-01-01",
+    "to": "2026-12-31",
+    "count": 2,
+    "total": 120000,
+    "first": "2026-01-15",
+    "last": "2026-07-15"
+  },
+  {
+    "name": "yearly on a leap day over five years",
+    "schedule": {
+      "type": "every",
+      "unit": "month",
+      "interval": 12,
+      "start": "2028-02-29",
+      "amount": 10000
+    },
+    "from": "2028-01-01",
+    "to": "2032-12-31",
+    "count": 5,
+    "total": 50000,
+    "first": "2028-02-29",
+    "last": "2032-02-29"
+  },
+  {
+    "name": "one-time purchase inside the range",
+    "schedule": { "type": "once", "date": "2026-06-10", "amount": 99999 },
+    "from": "2026-06-01",
+    "to": "2026-06-30",
+    "count": 1,
+    "total": 99999,
+    "first": "2026-06-10",
+    "last": "2026-06-10"
+  },
+  {
+    "name": "one-time purchase outside the range",
+    "schedule": { "type": "once", "date": "2026-06-10", "amount": 99999 },
+    "from": "2026-07-01",
+    "to": "2026-07-31",
+    "count": 0,
+    "total": 0,
+    "first": null,
+    "last": null
+  },
+  {
+    "name": "rent that goes up mid-year",
+    "schedule": {
+      "type": "every",
+      "unit": "month",
+      "interval": 1,
+      "start": "2026-01-01",
+      "amount": 180000,
+      "changes": [{ "from": "2026-07-01", "amount": 190000 }]
+    },
+    "from": "2026-01-01",
+    "to": "2026-12-31",
+    "count": 12,
+    "total": 2220000,
+    "first": "2026-01-01",
+    "last": "2026-12-01"
+  },
+  {
+    "name": "subscription cancelled in May",
+    "schedule": {
+      "type": "every",
+      "unit": "month",
+      "interval": 1,
+      "start": "2026-01-20",
+      "amount": 1599
+    },
+    "end": "2026-05-20",
+    "from": "2026-01-01",
+    "to": "2026-12-31",
+    "count": 5,
+    "total": 7995,
+    "first": "2026-01-20",
+    "last": "2026-05-20"
+  },
+  {
+    "name": "weekly item joined long after it started",
+    "schedule": {
+      "type": "every",
+      "unit": "week",
+      "interval": 1,
+      "start": "2015-03-04",
+      "amount": 1000
+    },
+    "from": "2026-11-01",
+    "to": "2026-11-30",
+    "count": 4,
+    "total": 4000,
+    "first": "2026-11-04",
+    "last": "2026-11-25"
+  }
+]
