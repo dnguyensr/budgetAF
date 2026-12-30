@@ -15,6 +15,7 @@ A private monthly budget that runs entirely in your browser.
 - See where the money goes in a pie chart you can open category by category, and in a flow chart from income to spending, savings and what's left.
 - Switch from averages to what's actually due in any week, month or year of the budget.
 - Cover a week, a month, a year, several years or your own dates, and count everything, only from today on, or only the past.
+- Enter car insurance and other bills the way they're billed: a price for 6 or 12 months, paid in full, in 2 to 4 payments, monthly, or in amounts and on dates you choose, with installment fees.
 - Plan a raise or a price increase: give an item a new amount from a date.
 - Group items by category, including your own. Pause items, set an end date, and undo deletions.
 - Keep several budgets, and duplicate one to try out a change.

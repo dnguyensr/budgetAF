@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** Schedules and dates in words. */
 import { dayNumber } from './dates';
+import { formatExact } from './money';
+import { termFees } from './pay-plan';
 import type { DateRange, IsoDate, Schedule } from './types';
 
 const longDate = new Intl.DateTimeFormat('en-US', {
@@ -48,6 +50,17 @@ export function describeSchedule(schedule: Schedule): string {
     case 'semiMonthly': {
       const [first, second] = [...schedule.days].sort((a, b) => a - b) as [number, number];
       return `twice a month, on the ${ordinal(first)} and ${ordinal(second)}`;
+    }
+    case 'payPlan': {
+      const { termMonths, payments, renews } = schedule;
+      const fees = termFees(schedule);
+      return [
+        `${renews ? 'every' : 'for'} ${termMonths} months`,
+        payments.length === 1 ? ', paid in full' : `, in ${payments.length} payments`,
+        fees > 0 && `, plus ${formatExact(fees)} in fees`,
+      ]
+        .filter(Boolean)
+        .join('');
     }
   }
 }

@@ -18,6 +18,8 @@ export const MAX_INTERVAL = 120;
 export const MAX_BUDGETS = 50;
 export const MAX_ITEMS = 500;
 export const MAX_DEDUCTIONS = 30;
+export const MAX_PAYMENTS = 24;
+const MAX_TERM = 120;
 export const MAX_CHANGES = 100;
 
 const Id = z.string().check(z.regex(/^[a-z0-9-]{1,64}$/));
@@ -53,6 +55,32 @@ const ScheduleSchema = z.discriminatedUnion('type', [
     amount: Amount,
     changes: Changes,
   }),
+  z
+    .object({
+      type: z.literal('payPlan'),
+      termMonths: z.int().check(z.minimum(1), z.maximum(MAX_TERM)),
+      start: DateText,
+      amount: Amount,
+      payments: z
+        .array(
+          z.object({
+            months: z.int().check(z.minimum(-1), z.maximum(MAX_TERM)),
+            day: z.exactOptional(Day),
+            share: z.int().check(z.minimum(1), z.maximum(MAX_AMOUNT)),
+          }),
+        )
+        .check(z.minLength(1), z.maxLength(MAX_PAYMENTS)),
+      fee: Amount,
+      feeOnFirst: z.boolean(),
+      renews: z.boolean(),
+      changes: Changes,
+    })
+    .check(
+      z.refine(
+        (plan) => plan.payments.every((p) => p.months <= plan.termMonths),
+        'has a payment after its term',
+      ),
+    ),
 ]);
 
 const PaycheckSchema = z.object({

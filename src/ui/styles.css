@@ -195,6 +195,7 @@ p {
 .btn-small {
   font-size: var(--fs-small);
   padding: 6px 10px;
+  flex-shrink: 0;
   min-width: var(--target);
   min-height: var(--target);
   white-space: nowrap;
@@ -481,6 +482,41 @@ summary {
 
 .deduction .error {
   grid-column: 1 / -1;
+}
+
+.payments {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.payments legend {
+  padding: 0 0 4px;
+  font-weight: 600;
+}
+
+.payment-amount {
+  align-self: center;
+  font-weight: 700;
+  text-align: end;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--target);
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
 }
 
 /* Charts */

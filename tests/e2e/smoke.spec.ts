@@ -50,6 +50,19 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await seriousViolations(page)).toEqual([]);
   });
 
+  test(`accessibility (axe): payment plan and deleting, ${colorScheme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await fillBudget(page);
+    await page.getByRole('button', { name: 'Delete budget' }).click();
+    expect(await seriousViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Keep it' }).click();
+    await page.getByRole('button', { name: 'Add an expense' }).click();
+    await page.getByLabel('Category').selectOption('Insurance');
+    await page.getByLabel('Fee per installment, if any ($)').fill('5');
+    await page.getByLabel('Paid in').selectOption('Amounts I choose');
+    expect(await seriousViolations(page)).toEqual([]);
+  });
+
   test(`accessibility (axe): dates, ${colorScheme} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await fillBudget(page);
@@ -82,6 +95,12 @@ test('no horizontal page scrolling at phone width', async ({ page }) => {
     );
   await page.setViewportSize({ width: 360, height: 740 });
   await fillBudget(page);
+  const spilling = await page
+    .getByRole('button')
+    .evaluateAll((all) =>
+      all.filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent),
+    );
+  expect(spilling).toEqual([]);
   await addItem(page, 'an expense', { name: 'W'.repeat(60), amount: '99,999,999.99' });
   expect(await overflow()).toBeLessThanOrEqual(0);
   await page.getByRole('button', { name: 'Edit Rent' }).click();

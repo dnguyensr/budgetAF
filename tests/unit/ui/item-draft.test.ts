@@ -105,6 +105,34 @@ describe('editing', () => {
       amount: 100,
       changes: [{ from: '2027-01-01', amount: 200 }],
     },
+    {
+      type: 'payPlan',
+      termMonths: 6,
+      start,
+      amount: 60001,
+      payments: [
+        { months: -1, day: 5, share: 4 },
+        { months: 1, share: 3 },
+        { months: 6, share: 3 },
+      ],
+      fee: 500,
+      feeOnFirst: true,
+      renews: false,
+      changes: [{ from: '2027-01-01', amount: 200 }],
+    },
+    {
+      type: 'payPlan',
+      termMonths: 24,
+      start,
+      amount: 300,
+      payments: [
+        { months: 0, share: 100 },
+        { months: 3, share: 200 },
+      ],
+      fee: 0,
+      feeOnFirst: false,
+      renews: true,
+    },
   ])('changes nothing when saved untouched: %j', (schedule) => {
     const item = rent({ schedule, note: 'n', paused: true });
     const once = schedule.type === 'once';
@@ -144,6 +172,22 @@ it('never accepts something that could not be loaded again', () => {
       }),
       { maxLength: 4 },
     ),
+    plan: fc.record({
+      id: fc.constantFrom('four' as const, 'custom' as const),
+      term: fc.constantFrom(6, 12),
+      anchor: fc.constant('2026-01-31'),
+      payments: fc.array(
+        fc.record({
+          date,
+          share: fc.integer({ min: 1, max: 4 }),
+          amount: fc.constantFrom('1', '2.50'),
+        }),
+        { minLength: 1, maxLength: 4 },
+      ),
+      fee: fc.constantFrom('', '5', 'x'),
+      feeOnFirst: fc.boolean(),
+      renews: fc.boolean(),
+    }),
     changes: fc.array(fc.record({ from: date, amount: fc.constantFrom('', '10', '2.50') }), {
       maxLength: 3,
     }),

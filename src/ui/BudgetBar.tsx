@@ -10,9 +10,10 @@ import { Modal } from './Modal';
 
 /** Choosing between budgets, and creating, editing, copying and deleting them. */
 export function BudgetBar({ store, budget }: { store: Store; budget: Budget }) {
-  const [dialog, setDialog] = useState<'new' | 'edit' | 'files' | null>(null);
+  const [dialog, setDialog] = useState<'new' | 'edit' | 'files' | 'delete' | null>(null);
   const { budgets } = store.state.value;
   const full = budgets.length >= MAX_BUDGETS;
+  const items = budget.items.length;
   const close = () => setDialog(null);
 
   return (
@@ -56,11 +57,7 @@ export function BudgetBar({ store, budget }: { store: Store; budget: Budget }) {
         <button type="button" class="btn btn-small" onClick={() => setDialog('files')}>
           Import and export
         </button>
-        <button
-          type="button"
-          class="btn btn-small btn-danger"
-          onClick={() => store.deleteBudget(budget)}
-        >
+        <button type="button" class="btn btn-small btn-danger" onClick={() => setDialog('delete')}>
           Delete budget
         </button>
       </div>
@@ -81,6 +78,35 @@ export function BudgetBar({ store, budget }: { store: Store; budget: Budget }) {
             close();
           }}
         />
+      </Modal>
+      <Modal
+        open={dialog === 'delete'}
+        onClose={close}
+        title={`Delete “${budget.name}”?`}
+        titleId="delete-dialog-title"
+      >
+        <div class="form">
+          <p>
+            This removes the budget
+            {items > 0 && ` and its ${items === 1 ? 'one item' : `${items} items`}`}. You can undo
+            it until your next change, or until you reload the page.
+          </p>
+          <div class="button-row">
+            <button type="button" class="btn" onClick={close}>
+              Keep it
+            </button>
+            <button
+              type="button"
+              class="btn btn-danger"
+              onClick={() => {
+                close();
+                store.deleteBudget(budget);
+              }}
+            >
+              Delete
+            </button>
+          </div>
+        </div>
       </Modal>
       <FilesDialog store={store} budget={budget} open={dialog === 'files'} onClose={close} />
     </section>

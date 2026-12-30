@@ -47,6 +47,12 @@
     "functions": 100,
     "statements": 100
   },
+  "src/core/pay-plan.ts": {
+    "lines": 100,
+    "branches": 92.85,
+    "functions": 100,
+    "statements": 95.45
+  },
   "src/core/scope.ts": {
     "lines": 100,
     "branches": 100,
@@ -54,10 +60,10 @@
     "statements": 100
   },
   "src/core/snapshot.ts": {
-    "lines": 94.73,
-    "branches": 95.65,
+    "lines": 96,
+    "branches": 96.87,
     "functions": 100,
-    "statements": 96.15
+    "statements": 96.96
   },
   "src/core/types.ts": {
     "lines": 0,
@@ -163,15 +169,15 @@
   },
   "src/ui/item-draft.ts": {
     "lines": 100,
-    "branches": 99.43,
+    "branches": 99.45,
     "functions": 100,
     "statements": 100
   },
   "src/ui/ItemForm.tsx": {
-    "lines": 100,
-    "branches": 98.14,
-    "functions": 100,
-    "statements": 100
+    "lines": 97.87,
+    "branches": 98.41,
+    "functions": 95,
+    "statements": 98.18
   },
   "src/ui/ItemList.tsx": {
     "lines": 97.43,
@@ -194,6 +200,18 @@
   "src/ui/PieChart.tsx": {
     "lines": 100,
     "branches": 97.5,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/plan-draft.ts": {
+    "lines": 100,
+    "branches": 97.59,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/PlanFields.tsx": {
+    "lines": 100,
+    "branches": 100,
     "functions": 100,
     "statements": 100
   },

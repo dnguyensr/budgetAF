@@ -3,7 +3,6 @@
 import { findCategory, type Category } from '../core/categories';
 import { isIsoDate } from '../core/dates';
 import { formatExact, parseAmount } from '../core/money';
-import { scheduleStart } from '../core/occurrences';
 import type {
   AmountChange,
   Cents,
@@ -15,6 +14,7 @@ import type {
   Schedule,
 } from '../core/types';
 import { MAX_INTERVAL, MAX_NOTE } from '../state/schema';
+import { emptyPlan, planDraftOf, readPlan, type PlanDraft } from './plan-draft';
 import { cleanName, type NewCategory, type NewItem } from '../state/store';
 
 export const NEW_CATEGORY = 'new';
@@ -43,6 +43,7 @@ export const FREQUENCIES = [
   { id: 'month3', label: 'Every 3 months' },
   { id: 'month6', label: 'Every 6 months' },
   { id: 'month12', label: 'Every year' },
+  { id: 'payPlan', label: 'Payment plan…' },
   { id: 'custom', label: 'Custom…' },
   { id: 'once', label: 'One time' },
 ] as const;
@@ -54,6 +55,7 @@ const USUAL_FREQUENCY: Partial<Record<string, Frequency>> = {
   paycheck: 'week2',
   groceries: 'week1',
   dining: 'week1',
+  insurance: 'payPlan',
 };
 
 /** A starting guess for how often something in this category happens. */
@@ -112,11 +114,18 @@ export interface ItemDraft {
   gross: string;
   deductions: DeductionDraft[];
   changes: ChangeDraft[];
+  /** For "payment plan"; `amount` is then the price of a term. */
+  plan: PlanDraft;
 }
 
-export type TextField = Exclude<keyof ItemDraft, 'deductions' | 'changes'>;
+export type TextField = Exclude<keyof ItemDraft, 'deductions' | 'changes' | 'plan'>;
 export type DraftErrors = Partial<
-  Record<TextField | `${'deduction' | 'changeDate' | 'changeAmount'}-${number}`, string>
+  Record<
+    | TextField
+    | `${'deduction' | 'changeDate' | 'changeAmount' | 'paymentDate' | 'paymentAmount'}-${number}`
+    | 'fee',
+    string
+  >
 >;
 
 export type DraftResult =
@@ -145,6 +154,7 @@ export function emptyDraft(kind: Kind, today: IsoDate): ItemDraft {
     gross: '',
     deductions: [],
     changes: [],
+    plan: emptyPlan(today),
   };
 }
 
@@ -208,10 +218,11 @@ function frequencyOf(schedule: Schedule): Frequency {
 export function draftOf(item: Item): ItemDraft {
   const { schedule } = item;
   return {
-    ...emptyDraft(item.kind, scheduleStart(schedule)),
+    ...emptyDraft(item.kind, schedule.type === 'once' ? schedule.date : schedule.start),
     name: item.name,
     amount: amountText(schedule.amount),
     frequency: frequencyOf(schedule),
+    ...(schedule.type === 'payPlan' && { plan: planDraftOf(schedule) }),
     ...(schedule.type === 'every' && { interval: String(schedule.interval), unit: schedule.unit }),
     ...(schedule.type === 'semiMonthly' && {
       day1: String(schedule.days[0]),
@@ -304,6 +315,8 @@ export function readDraft(
   let schedule: Schedule;
   if (draft.frequency === 'once') {
     schedule = { type: 'once', date: start, amount: base.amount };
+  } else if (draft.frequency === 'payPlan') {
+    schedule = { type: 'payPlan', ...base, ...readPlan(draft, errors) };
   } else if (draft.frequency === 'semiMonthly') {
     const day1 = wholeNumber(draft.day1, 31);
     const day2 = wholeNumber(draft.day2, 31);

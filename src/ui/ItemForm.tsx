@@ -20,6 +20,8 @@ import {
   type ItemDraft,
   type TextField,
 } from './item-draft';
+import { moveStart } from './plan-draft';
+import { PlanFields } from './PlanFields';
 import { PaycheckFields } from './PaycheckFields';
 
 interface Props {
@@ -81,8 +83,11 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
   const once = draft.frequency === 'once';
   const income = draft.kind === 'income';
   const amountField = income && draft.payMode === 'stub' ? 'gross' : 'amount';
+  const planned = draft.frequency === 'payPlan';
   const amountLabel = !income
-    ? 'Amount ($)'
+    ? planned
+      ? 'Price for the whole term ($)'
+      : 'Amount ($)'
     : amountField === 'gross'
       ? 'Gross pay ($)'
       : 'Take-home amount ($)';
@@ -155,7 +160,7 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
               set({ frequency: e.currentTarget.value as Frequency });
             }}
           >
-            {FREQUENCIES.map((f) => (
+            {FREQUENCIES.filter((f) => !income || f.id !== 'payPlan' || planned).map((f) => (
               <option key={f.id} value={f.id}>
                 {f.label}
               </option>
@@ -200,10 +205,20 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
         <Field
           {...field(
             'date',
-            once ? 'Date' : draft.frequency === 'semiMonthly' ? 'Starting from' : 'First date',
+            once
+              ? 'Date'
+              : planned
+                ? 'Term starts'
+                : draft.frequency === 'semiMonthly'
+                  ? 'Starting from'
+                  : 'First date',
           )}
         >
-          <input {...input('date')} type="date" />
+          <input
+            {...input('date')}
+            type="date"
+            onInput={(e) => set(moveStart(draft.plan, e.currentTarget.value))}
+          />
         </Field>
         {!once && (
           <Field {...field('end', 'Last date (optional)')}>
@@ -211,6 +226,7 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
           </Field>
         )}
       </div>
+      {planned && <PlanFields draft={draft} errors={errors} onChange={set} />}
       {!once && (
         <ChangeFields
           draft={draft}
