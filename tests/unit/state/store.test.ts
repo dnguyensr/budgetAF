@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Budget, Item } from '../../../src/core/types';
 import { MAX_BUDGETS, MAX_ITEMS, MAX_NAME, parseSaved } from '../../../src/state/schema';
-import { STORAGE_KEY } from '../../../src/state/storage';
+import { STORAGE_KEY, UNREADABLE_PREFIX } from '../../../src/state/storage';
 import { createStore } from '../../../src/state/store';
 import { budgetOf, memoryStorage, NOW, rent, savedWith, withoutId } from '../helpers';
 
@@ -130,6 +130,87 @@ describe("the user's own categories", () => {
     store.saveItem('home', withoutId(rent()), undefined, 'groceries');
     expect(items(store)[0]?.categoryId).toBe('groceries');
     expect(store.state.value.categories).toEqual([]);
+  });
+});
+
+describe('importing', () => {
+  const pets = { id: 'theirs', name: 'pets', kind: 'expense' as const };
+  const file = {
+    ...savedWith(budgetOf([rent({ name: 'Vet', categoryId: 'theirs' }), rent({ id: 'r2' })])),
+    categories: [pets],
+  };
+
+  it('adds budgets next to the current ones, with new IDs and shared categories', () => {
+    const { store, saved } = setup(budgetOf([]));
+    store.saveItem('home', withoutId(rent()), undefined, 'Pets');
+    const before = store.state.value;
+    const mine = before.categories[0]?.id;
+    store.addImported(file);
+    store.addImported(file);
+    const { budgets, categories } = store.state.value;
+    expect(budgets.map((b) => b.name)).toEqual(['Home', 'Home (imported)', 'Home (imported)']);
+    expect(store.budget.value).toBe(budgets[2]);
+    expect(categories).toHaveLength(1);
+    expect(budgets[1]?.items.map((i) => i.categoryId)).toEqual([mine, 'housing']);
+    const ids = budgets.flatMap((b) => [b.id, ...b.items.map((i) => i.id)]);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(saved()).toEqual(store.state.value);
+    store.undo();
+    expect(store.state.value.budgets).toHaveLength(2);
+  });
+
+  it('brings along categories you do not have, and keeps a name that is free', () => {
+    const { store } = setup();
+    store.addImported({ ...file, budgets: [...file.budgets, budgetOf([], { id: 'b2' })] });
+    expect(store.state.value.categories).toEqual([{ ...pets, id: expect.any(String) }]);
+    expect(store.budget.value?.name).toBe('Home');
+    expect(store.undoable.value?.message).toBe('Imported 2 budgets.');
+  });
+
+  it('refuses to go over the limit', () => {
+    const { store } = setup(
+      ...Array.from({ length: MAX_BUDGETS }, (_, i) => budgetOf([], { id: `b${i}` })),
+    );
+    store.addImported(file);
+    expect(store.state.value.budgets).toHaveLength(MAX_BUDGETS);
+  });
+
+  it('replaces everything, with undo', () => {
+    const { store } = setup(budgetOf([], { name: 'Mine' }));
+    store.replaceAll(file);
+    expect(store.state.value).toEqual(file);
+    store.undo();
+    expect(store.budget.value?.name).toBe('Mine');
+  });
+});
+
+describe('starting over', () => {
+  it("erases this app's data only, with undo", () => {
+    const { store, storage, saved } = setup(budgetOf([rent()]));
+    storage.data.set(`${UNREADABLE_PREFIX}2026`, 'old');
+    storage.data.set('effectiveaf:state', 'cards');
+    storage.data.set('budgetaf:theme', 'dark');
+    store.startOver();
+    expect(store.budget.value).toBeUndefined();
+    expect(saved()?.budgets).toEqual([]);
+    expect([...storage.data.keys()].sort()).toEqual([
+      'budgetaf:state',
+      'budgetaf:theme',
+      'effectiveaf:state',
+    ]);
+    store.undo();
+    expect(store.budget.value?.items).toEqual([rent()]);
+  });
+
+  it('works when storage is missing or blocked', () => {
+    const store = createStore({ storage: undefined });
+    store.startOver();
+    const { store: blocked, storage } = setup(budgetOf([]));
+    storage.key = () => {
+      throw new Error('SecurityError');
+    };
+    blocked.startOver();
+    expect(blocked.budget.value).toBeUndefined();
   });
 });
 

@@ -31,6 +31,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await seriousViolations(page)).toEqual([]);
     await page.getByRole('button', { name: 'Delete Rent' }).click();
     expect(await seriousViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Import and export' }).click();
+    await page.getByRole('button', { name: 'Start over…' }).click();
+    expect(await seriousViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Close' }).click();
     await page.getByRole('button', { name: 'Add an expense' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
     expect(await seriousViolations(page)).toEqual([]);

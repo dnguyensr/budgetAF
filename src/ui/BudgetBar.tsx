@@ -3,12 +3,13 @@ import { useState } from 'preact/hooks';
 import type { Budget } from '../core/types';
 import { MAX_BUDGETS } from '../state/schema';
 import type { Store } from '../state/store';
+import { FilesDialog } from './FilesDialog';
 import { Modal } from './Modal';
 import { NameForm } from './NameForm';
 
 /** Choosing between budgets, and creating, renaming, copying and deleting them. */
 export function BudgetBar({ store, budget }: { store: Store; budget: Budget }) {
-  const [dialog, setDialog] = useState<'new' | 'rename' | null>(null);
+  const [dialog, setDialog] = useState<'new' | 'rename' | 'files' | null>(null);
   const { budgets } = store.state.value;
   const full = budgets.length >= MAX_BUDGETS;
   const close = () => setDialog(null);
@@ -51,6 +52,9 @@ export function BudgetBar({ store, budget }: { store: Store; budget: Budget }) {
         >
           Duplicate
         </button>
+        <button type="button" class="btn btn-small" onClick={() => setDialog('files')}>
+          Import and export
+        </button>
         <button
           type="button"
           class="btn btn-small btn-danger"
@@ -60,7 +64,7 @@ export function BudgetBar({ store, budget }: { store: Store; budget: Budget }) {
         </button>
       </div>
       <Modal
-        open={dialog !== null}
+        open={dialog === 'new' || dialog === 'rename'}
         onClose={close}
         title={dialog === 'rename' ? 'Rename budget' : 'New budget'}
         titleId="budget-dialog-title"
@@ -76,6 +80,7 @@ export function BudgetBar({ store, budget }: { store: Store; budget: Budget }) {
           }}
         />
       </Modal>
+      <FilesDialog store={store} budget={budget} open={dialog === 'files'} onClose={close} />
     </section>
   );
 }

@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { useState } from 'preact/hooks';
 import type { Store } from '../state/store';
 import { BudgetBar } from './BudgetBar';
 import { BudgetView } from './BudgetView';
+import { FilesDialog } from './FilesDialog';
 import { NameForm } from './NameForm';
 import { ThemeToggle } from './ThemeToggle';
 import { UndoToast } from './UndoToast';
 
 export function App({ store }: { store: Store }) {
   const budget = store.budget.value;
+  const [importing, setImporting] = useState(false);
   return (
     <>
       <header class="site-header">
@@ -55,13 +58,22 @@ export function App({ store }: { store: Store }) {
               submit="Create budget"
               onSubmit={(name) => store.createBudget(name)}
             />
+            <button type="button" class="link-button" onClick={() => setImporting(true)}>
+              Have a budget file or backup? Import it
+            </button>
+            <FilesDialog
+              store={store}
+              budget={undefined}
+              open={importing}
+              onClose={() => setImporting(false)}
+            />
           </section>
         )}
       </main>
       <footer class="site-footer hint">
         <p>
           Your budget is saved only in this browser. No accounts, no tracking. Clearing this site's
-          data erases it.
+          data erases it, so back it up now and then under Import and export.
         </p>
         <a href="https://github.com/dnguyensr/budgetAF">Source code</a>
         <a href={`${import.meta.env.BASE_URL}third-party-licenses.txt`}>Third-party notices</a>

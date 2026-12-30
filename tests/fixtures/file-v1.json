@@ -1,0 +1,83 @@
+{
+  "app": "budgetaf",
+  "version": 1,
+  "budgets": [
+    {
+      "id": "b1",
+      "name": "Home",
+      "scope": { "length": "year", "start": "2026-11-01", "include": "all" },
+      "items": [
+        {
+          "id": "i1",
+          "name": "Pay",
+          "kind": "income",
+          "categoryId": "paycheck",
+          "schedule": {
+            "type": "every",
+            "unit": "week",
+            "interval": 2,
+            "start": "2026-11-06",
+            "amount": 200000
+          }
+        },
+        {
+          "id": "i2",
+          "name": "Side job",
+          "kind": "income",
+          "categoryId": "other-income",
+          "schedule": {
+            "type": "semiMonthly",
+            "days": [1, 15],
+            "start": "2026-11-01",
+            "amount": 25050
+          },
+          "end": "2027-06-15"
+        },
+        {
+          "id": "i3",
+          "name": "Rent",
+          "kind": "expense",
+          "categoryId": "housing",
+          "schedule": {
+            "type": "every",
+            "unit": "month",
+            "interval": 1,
+            "start": "2026-11-01",
+            "amount": 180000,
+            "changes": [{ "from": "2027-05-01", "amount": 190000 }]
+          },
+          "note": "Lease ends in April"
+        },
+        {
+          "id": "i4",
+          "name": "Vet",
+          "kind": "expense",
+          "categoryId": "c1",
+          "schedule": {
+            "type": "every",
+            "unit": "month",
+            "interval": 6,
+            "start": "2027-01-31",
+            "amount": 12000
+          },
+          "paused": true
+        },
+        {
+          "id": "i5",
+          "name": "Sofa",
+          "kind": "expense",
+          "categoryId": "other-expense",
+          "schedule": { "type": "once", "date": "2026-12-10", "amount": 90000 }
+        }
+      ]
+    },
+    {
+      "id": "b2",
+      "name": "Trip",
+      "scope": { "length": "custom", "start": "2027-03-01", "end": "2027-03-14", "include": "all" },
+      "items": []
+    }
+  ],
+  "activeBudgetId": "b1",
+  "categories": [{ "id": "c1", "name": "Pets", "kind": "expense" }]
+}
