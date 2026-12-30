@@ -7,7 +7,7 @@
   },
   "src/core/charts.ts": {
     "lines": 100,
-    "branches": 95.45,
+    "branches": 100,
     "functions": 100,
     "statements": 100
   },
@@ -31,7 +31,7 @@
   },
   "src/core/ledger.ts": {
     "lines": 100,
-    "branches": 96.96,
+    "branches": 100,
     "functions": 100,
     "statements": 100
   },
@@ -71,6 +71,12 @@
     "functions": 0,
     "statements": 0
   },
+  "src/core/view.ts": {
+    "lines": 100,
+    "branches": 93.75,
+    "functions": 100,
+    "statements": 100
+  },
   "src/core/window.ts": {
     "lines": 100,
     "branches": 100,
@@ -97,11 +103,17 @@
   },
   "src/state/store.ts": {
     "lines": 100,
-    "branches": 96.36,
+    "branches": 97.72,
     "functions": 100,
     "statements": 100
   },
   "src/ui/App.tsx": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/back-up.ts": {
     "lines": 100,
     "branches": 100,
     "functions": 100,
@@ -121,7 +133,7 @@
   },
   "src/ui/BudgetView.tsx": {
     "lines": 100,
-    "branches": 94.33,
+    "branches": 94.59,
     "functions": 100,
     "statements": 100
   },
@@ -149,6 +161,12 @@
     "functions": 100,
     "statements": 100
   },
+  "src/ui/ErrorScreen.tsx": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
   "src/ui/Field.tsx": {
     "lines": 100,
     "branches": 100,
@@ -157,7 +175,7 @@
   },
   "src/ui/FilesDialog.tsx": {
     "lines": 100,
-    "branches": 93.33,
+    "branches": 94.11,
     "functions": 100,
     "statements": 100
   },
@@ -174,10 +192,10 @@
     "statements": 100
   },
   "src/ui/ItemForm.tsx": {
-    "lines": 98.18,
+    "lines": 98.21,
     "branches": 98.7,
     "functions": 95.23,
-    "statements": 98.46
+    "statements": 98.48
   },
   "src/ui/ItemList.tsx": {
     "lines": 97.43,
@@ -187,9 +205,15 @@
   },
   "src/ui/Modal.tsx": {
     "lines": 100,
-    "branches": 93.75,
+    "branches": 94.73,
     "functions": 100,
-    "statements": 92.85
+    "statements": 97.72
+  },
+  "src/ui/Notices.tsx": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
   },
   "src/ui/paycheck-draft.ts": {
     "lines": 100,
@@ -246,6 +270,12 @@
     "statements": 100
   },
   "src/ui/UndoToast.tsx": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/unsaved.ts": {
     "lines": 100,
     "branches": 100,
     "functions": 100,

@@ -1,0 +1,132 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* Snapshot */
+.budget-title ~ .segments {
+  margin-top: 14px;
+}
+
+.segments {
+  display: flex;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.segments + .segments {
+  margin-top: 8px;
+}
+
+.segments label {
+  flex: 1;
+  cursor: pointer;
+}
+
+.segments input {
+  position: absolute;
+  opacity: 0;
+}
+
+.segments label span {
+  display: grid;
+  place-items: center;
+  min-height: var(--target);
+  border-radius: 7px;
+  font-weight: 600;
+}
+
+.segments input:checked + span {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.segments input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.summary-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 0;
+  text-align: center;
+}
+
+.summary-grid > div {
+  flex: 1 1 5.5rem;
+}
+
+.summary-grid dt {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.summary-grid dd {
+  margin: 2px 0 0;
+  font-size: clamp(1rem, 0.7rem + 1.6vw, 1.4rem);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.good {
+  color: var(--good);
+}
+
+.bad,
+.error {
+  color: var(--bad);
+}
+
+/* Items */
+.group h4 {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 12px;
+  align-items: start;
+  padding: 10px 0;
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.row-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.row-average {
+  font-weight: 700;
+}
+
+.row .button-row {
+  grid-column: 1 / -1;
+}
+
+.tag {
+  max-width: 11rem;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}

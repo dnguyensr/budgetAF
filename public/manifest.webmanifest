@@ -1,7 +1,7 @@
 {
-  "name": "budgetAF: Monthly Budget",
+  "name": "budgetAF: What Your Life Costs",
   "short_name": "budgetAF",
-  "description": "A private monthly budget that runs entirely in your browser.",
+  "description": "See what your life costs per week, month and year, from gross pay to what's left over. Free, private, no account.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

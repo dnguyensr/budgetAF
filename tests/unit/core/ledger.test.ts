@@ -80,6 +80,11 @@ describe('ledger and totals', () => {
     });
   });
 
+  it('take-home only leaves income without paycheck details as it is', () => {
+    const all = lines(pay(1000));
+    expect(takeHomeOnly(all)).toEqual(all);
+  });
+
   it('counts an employer match as income and as investments', () => {
     const all = lines(pay(10000, { deductions: [], match: 700 }));
     expect(totals(all)).toMatchObject({ income: 10700, saved: 700, left: 10000, match: 700 });
@@ -190,6 +195,14 @@ describe('flow', () => {
       ['Left over', 320],
     ]);
     expect(flow(lines(pay(1000)))?.takeHome).toBeNull();
+  });
+
+  it('draws a paycheck that is all taken out before payday', () => {
+    const item = pay(0, { deductions: [{ name: 'Tax', type: 'tax', amount: 300 }] });
+    const chart = flow(lines(item));
+    expect(chart?.targets.map((t) => t.name)).toEqual(['Taxes']);
+    expect(chart?.takeHome?.amount).toBe(0);
+    expect(chart?.bands.every((b) => Number.isFinite(b.from + b.to + b.size))).toBe(true);
   });
 
   it('adds a source for a shortfall, and ignores rounding errors', () => {

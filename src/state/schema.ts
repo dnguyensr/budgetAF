@@ -11,6 +11,10 @@ import { MAX_AMOUNT } from '../core/money';
 import { resolveScope } from '../core/scope';
 import type { Budget } from '../core/types';
 
+/**
+ * Raise this, and convert older data, with any change that the app already in use would refuse,
+ * such as a new type. Tabs still running that app then know to leave the data alone.
+ */
 export const CURRENT_VERSION = 1;
 export const MAX_NAME = 60;
 export const MAX_NOTE = 300;

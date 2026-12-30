@@ -72,6 +72,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.getByLabel('Covers').selectOption('Dates I choose');
     expect(await seriousViolations(page)).toEqual([]);
     await page.getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('button', { name: 'Discard' }).click();
     await page.getByRole('button', { name: 'Edit Rent' }).click();
     await page.getByText('Amount changes (optional)').click();
     await page.getByRole('button', { name: 'Add a change' }).click();
@@ -110,6 +111,7 @@ test('no horizontal page scrolling at phone width', async ({ page }) => {
   await page.getByRole('button', { name: 'Add a before-tax deduction' }).click();
   expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);
   await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Discard' }).click();
   await page.getByRole('button', { name: 'Edit Rent' }).click();
   await page.getByLabel('How often').selectOption('Twice a month');
   expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
 import { defaultScope } from '../core/scope';
 import type { Budget } from '../core/types';
 import { MAX_BUDGETS } from '../state/schema';
@@ -15,6 +15,8 @@ export function BudgetBar({ store, budget }: { store: Store; budget: Budget }) {
   const full = budgets.length >= MAX_BUDGETS;
   const items = budget.items.length;
   const close = () => setDialog(null);
+  // Another tab deleted the budget: a form left open would save into the wrong one.
+  useLayoutEffect(close, [budget.id]);
 
   return (
     <section class="budget-bar" aria-label="Budgets">

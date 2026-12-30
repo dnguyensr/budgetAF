@@ -1,21 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
 import { findCategory, sectionOf, type Section } from '../core/categories';
 import { formatRange } from '../core/describe';
-import { ledger, takeHomeOnly, totals } from '../core/ledger';
-import { resolveScope } from '../core/scope';
-import { occurrences } from '../core/occurrences';
-import { averagePer, ratePer, type Period } from '../core/snapshot';
-import { dueWindow, type Window } from '../core/window';
+import { viewOf, type Mode } from '../core/view';
+import type { Window } from '../core/window';
 import type { Budget, IsoDate, Item } from '../core/types';
 import { MAX_ITEMS } from '../state/schema';
 import type { Store } from '../state/store';
+import { askToKeepData } from './back-up';
 import { Charts } from './Charts';
 import { ItemForm, type Adding } from './ItemForm';
 import { ItemList } from './ItemList';
 import { Modal } from './Modal';
 import { Segments } from './Segments';
-import { Snapshot, type Mode } from './Snapshot';
+import { Snapshot } from './Snapshot';
 
 const VIEWS = [
   { id: 'items', label: 'Items' },
@@ -42,32 +40,18 @@ export function BudgetView({ store, budget }: { store: Store; budget: Budget }) 
   const [editing, setEditing] = useState<Item | Adding | null>(null);
   const custom = store.state.value.categories;
   const today = store.today.value;
-  const { whole, counted } = resolveScope(budget.scope, today);
-  /** Averages have no "all dates". */
-  const period: Period = window === 'all' ? 'month' : window;
-  const due = counted && dueWindow(window, showing ?? today, whole, counted);
-  const datesDue = new Map(
-    budget.items.map((i) => [i.id, due ? occurrences(i, due.range) : []] as const),
-  );
-  const dueFor = (item: Item) => datesDue.get(item.id) ?? [];
-  const averages = (item: Item) => ({
-    amount: averagePer(period, item, whole, today),
-    times: ratePer(period, item, whole, today),
+  const { whole, counted, period, due, ...shown } = viewOf(budget, custom, today, {
+    mode,
+    window,
+    showing,
+    fullPay,
   });
-  const measure =
-    mode === 'average'
-      ? averages
-      : (item: Item) => ({
-          amount: dueFor(item).reduce((sum, o) => sum + o.amount, 0),
-          times: dueFor(item).length,
-        });
   const close = () => setEditing(null);
+  // Another tab deleted the budget: a form left open would save into the wrong one.
+  useLayoutEffect(close, [budget.id]);
   const isNew = typeof editing === 'string';
   const sectionOfItem = (item: Item) => sectionOf(findCategory(item.categoryId, item.kind, custom));
   const section = editing === null || isNew ? editing : sectionOfItem(editing);
-  const allLines = ledger(budget.items, custom, measure);
-  const lines = fullPay ? allLines : takeHomeOnly(allLines);
-  const hasPayDetails = budget.items.some((i) => i.kind === 'income' && i.paycheck);
 
   return (
     <>
@@ -87,17 +71,17 @@ export function BudgetView({ store, budget }: { store: Store; budget: Budget }) 
         }}
         window={window}
         onWindow={setWindow}
-        totals={totals(lines)}
-        averageLeft={totals(ledger(budget.items, custom, averages)).left}
+        totals={shown.totals}
+        averageLeft={shown.averageLeft}
         due={due}
         onMove={setShowing}
-        fullPay={hasPayDetails ? fullPay : null}
+        fullPay={shown.hasPayDetails ? fullPay : null}
         onFullPay={setFullPay}
       />
       {view === 'charts' && (
         <Charts
           key={budget.id}
-          lines={lines}
+          lines={shown.lines}
           caption={mode === 'average' ? `Per ${period}` : 'Actually due'}
           empty={
             mode === 'average'
@@ -114,9 +98,9 @@ export function BudgetView({ store, budget }: { store: Store; budget: Budget }) 
             section={id}
             items={budget.items.filter((i) => sectionOfItem(i) === id)}
             customCategories={custom}
-            amount={(item) => measure(item).amount}
+            amount={shown.amount}
             per={mode === 'average' ? period : null}
-            due={dueFor}
+            due={shown.dueFor}
             whole={whole}
             today={today}
             full={budget.items.length >= MAX_ITEMS}
@@ -148,6 +132,7 @@ export function BudgetView({ store, budget }: { store: Store; budget: Budget }) 
             onSave={(item, newCategory) => {
               store.saveItem(budget.id, item, isNew ? undefined : editing.id, newCategory);
               close();
+              void askToKeepData();
             }}
           />
         )}

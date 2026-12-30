@@ -256,11 +256,99 @@ describe('saving and other tabs', () => {
     expect(store.budget.value?.name).toBe('Elsewhere');
   });
 
+  it('keeps showing its own budget when another tab switches, unless that one is gone', () => {
+    const trip = budgetOf([], { id: 'trip', name: 'Trip' });
+    const { store } = setup(budgetOf([]), trip);
+    const other = { ...savedWith(budgetOf([rent()]), trip), activeBudgetId: 'trip' };
+    store.adoptSaved(JSON.stringify(other));
+    expect(store.budget.value?.id).toBe('home');
+    expect(items(store)).toHaveLength(1);
+    store.adoptSaved(JSON.stringify(savedWith(trip)));
+    expect(store.budget.value?.id).toBe('trip');
+  });
+
+  it('never overwrites what a newer version saved, in another tab or before', () => {
+    const newer = JSON.stringify({ ...savedWith(budgetOf([])), version: 2 });
+    const { store, storage } = setup(budgetOf([rent()]));
+    storage.data.set(STORAGE_KEY, newer);
+    store.adoptSaved(newer);
+    expect(store.outdated.value).toBe(true);
+    store.deleteItem('home', rent());
+    expect(storage.data.get(STORAGE_KEY)).toBe(newer);
+
+    const later = createStore({ storage, now: () => NOW });
+    expect([later.loadStatus, later.outdated.value]).toEqual(['newer', true]);
+    later.createBudget('New');
+    expect(storage.data.get(STORAGE_KEY)).toBe(newer);
+  });
+
+  it('catches up on changes it slept through, but keeps its own that failed to save', () => {
+    const { store, storage } = setup(budgetOf([rent()]));
+    storage.data.set(STORAGE_KEY, JSON.stringify(savedWith(budgetOf([], { name: 'Elsewhere' }))));
+    store.refresh();
+    expect(store.budget.value?.name).toBe('Elsewhere');
+    storage.fail.writes = true;
+    store.editBudget('home', 'Mine', budgetOf([]).scope);
+    store.refresh();
+    expect(store.budget.value?.name).toBe('Mine');
+  });
+
+  it('hands over data it could not read, until starting over', () => {
+    const old = `${UNREADABLE_PREFIX}2026-01-01`;
+    const storage = memoryStorage({ [STORAGE_KEY]: '{second', [old]: '{first' });
+    const store = createStore({ storage, now: () => NOW });
+    expect(store.unreadable.value).toEqual(['{first', '{second']);
+    store.startOver();
+    expect(store.unreadable.value).toEqual([]);
+
+    const full = memoryStorage({ [STORAGE_KEY]: '{stuck' }, { writes: true });
+    expect(createStore({ storage: full, now: () => NOW }).unreadable.value).toEqual(['{stuck']);
+  });
+
+  it('goes on when storage stops working', () => {
+    const { store, storage } = setup(budgetOf([rent()]));
+    storage.data.set(`${UNREADABLE_PREFIX}1`, '{old');
+    storage.fail.reads = true;
+    storage.fail.writes = true;
+    store.refresh();
+    store.deleteItem('home', rent());
+    expect(items(store)).toEqual([]);
+    expect(createStore({ storage, now: () => NOW }).unreadable.value).toEqual([]);
+    const none = createStore({ storage: undefined, now: () => NOW });
+    none.refresh();
+    none.createBudget('Kept in memory');
+    expect(none.budget.value?.name).toBe('Kept in memory');
+  });
+
+  it('suggests a backup 30 days after the first change that is not in one', () => {
+    const { store, storage, clock } = setup(budgetOf([]));
+    const onDay = (day: number) => {
+      clock.now = new Date(2026, 10, 8 + day, 12);
+      store.refresh();
+      return store.backupDue.value;
+    };
+    store.selectBudget('home');
+    expect(onDay(40)).toBe(false);
+    clock.now = NOW;
+    store.refresh();
+    store.saveItem('home', withoutId(rent()));
+    expect([onDay(29), onDay(30)]).toEqual([false, true]);
+    expect(createStore({ storage, now: () => clock.now }).backupDue.value).toBe(true);
+    store.postponeBackup();
+    expect([onDay(59), onDay(60)]).toEqual([false, true]);
+    store.markBackedUp();
+    expect(onDay(200)).toBe(false);
+    store.setPaused('home', 'id1', true);
+    expect([onDay(229), onDay(230)]).toEqual([false, true]);
+    store.deleteItem('home', { ...rent(), id: 'id1' });
+    expect(onDay(231)).toBe(false);
+  });
+
   it('moves to the new day when asked', () => {
     const { store, clock } = setup();
     clock.now = new Date(2026, 10, 9, 0, 1);
     expect(store.today.value).toBe('2026-11-08');
-    store.refreshToday();
+    store.refresh();
     expect(store.today.value).toBe('2026-11-09');
   });
 });

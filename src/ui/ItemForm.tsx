@@ -24,6 +24,7 @@ import {
 import { moveStart } from './plan-draft';
 import { PlanFields } from './PlanFields';
 import { FullPaycheck, PaycheckExtras } from './PaycheckFields';
+import { useUnsaved } from './unsaved';
 
 interface Props {
   /** The item to edit, or what to add. */
@@ -69,6 +70,8 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
     const id = draft.payMode === 'stub' ? 'item-gross' : 'item-amount';
     form.current?.querySelector<HTMLElement>(`#${id}`)?.focus();
   }, [draft.payMode]);
+
+  useUnsaved(draft);
 
   const set = (change: Partial<ItemDraft>) => setDraft((d) => ({ ...d, ...change }));
   const chooseCategory = (categoryId: string) =>

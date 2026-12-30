@@ -3,9 +3,10 @@ import { useState } from 'preact/hooks';
 import { paymentsCsv, summaryCsv } from '../core/csv';
 import { resolveScope } from '../core/scope';
 import type { Budget } from '../core/types';
-import { backupText, budgetText, fileName, readFile, type ImportResult } from '../state/files';
+import { budgetText, fileName, readFile, type ImportResult } from '../state/files';
 import { MAX_BUDGETS } from '../state/schema';
 import type { Store } from '../state/store';
+import { backUp, downloadUnreadable } from './back-up';
 import { downloadText } from './download';
 import { Modal } from './Modal';
 
@@ -23,14 +24,11 @@ export function FilesDialog({ store, budget, open, onClose }: Props) {
       <div class="sections">
         {budget && <Export store={store} budget={budget} />}
         <Import store={store} onDone={onClose} />
+        <Unreadable store={store} />
         {budget && <StartOver store={store} onDone={onClose} />}
       </div>
     </Modal>
   );
-}
-
-function backUp(store: Store) {
-  downloadText(fileName('backup', store.today.value, 'json'), backupText(store.state.value));
 }
 
 function Export({ store, budget }: { store: Store; budget: Budget }) {
@@ -163,6 +161,27 @@ function Import({ store, onDone }: { store: Store; onDone: () => void }) {
           )}
         </div>
       )}
+    </section>
+  );
+}
+
+/** Data set aside because the app couldn't use it. */
+function Unreadable({ store }: { store: Store }) {
+  const copies = store.unreadable.value;
+  if (copies.length === 0) return null;
+  return (
+    <section>
+      <h3>Data that couldn't be read</h3>
+      <p class="hint">
+        budgetAF once found saved data it couldn't use, and kept it. Starting over deletes it.
+      </p>
+      <div class="button-row">
+        {copies.map((text, i) => (
+          <button key={i} type="button" class="btn" onClick={() => downloadUnreadable(store, text)}>
+            Download the old data{copies.length > 1 && ` (${i + 1} of ${copies.length})`}
+          </button>
+        ))}
+      </div>
     </section>
   );
 }

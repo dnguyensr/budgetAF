@@ -1,0 +1,96 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* Dialog */
+.dialog {
+  width: min(520px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.dialog-head h2 {
+  font-size: 1.15rem;
+}
+
+/* Undo */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+  overflow-wrap: anywhere;
+}
+
+.toast .link-button {
+  min-height: var(--target);
+  color: var(--bg);
+  font-weight: 700;
+}
+
+.toast .link-button:focus-visible {
+  outline-color: var(--bg);
+}
+
+/* Leave room to scroll the last buttons clear of the undo message. */
+.site-footer {
+  padding-bottom: 64px;
+}
+
+.site-footer p {
+  flex-basis: 100%;
+}
+
+/* Import and export */
+.sections {
+  display: flex;
+  flex-direction: column;
+}
+
+.sections section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+
+.sections .field {
+  align-self: stretch;
+}
+
+.sections ul {
+  margin: 4px 0;
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}
+
+.sections h3 {
+  overflow-wrap: anywhere;
+}
