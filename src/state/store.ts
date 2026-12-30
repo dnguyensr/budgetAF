@@ -6,8 +6,8 @@
 import { computed, signal } from '@preact/signals';
 import { categoriesIn, sectionOf, type Category } from '../core/categories';
 import { localToday } from '../core/dates';
-import { periodStart } from '../core/scope';
-import type { Budget, Item } from '../core/types';
+import { defaultScope } from '../core/scope';
+import type { Budget, Item, Scope } from '../core/types';
 import {
   emptyState,
   MAX_BUDGETS,
@@ -91,14 +91,8 @@ export function createStore({
     undoable,
     loadStatus: loaded.status,
 
-    /** Covers 12 months from the start of this one, so upcoming bills are always inside it. */
-    createBudget(name: string) {
-      const start = periodStart('month', 'this', today.value);
-      addBudget({
-        name: cleanName(name),
-        scope: { length: 'year', start, include: 'all' },
-        items: [],
-      });
+    createBudget(name: string, scope: Scope = defaultScope(today.value)) {
+      addBudget({ name: cleanName(name), scope, items: [] });
     },
 
     duplicateBudget(source: Budget) {
@@ -109,8 +103,8 @@ export function createStore({
       });
     },
 
-    renameBudget(id: string, name: string) {
-      updateBudget(id, (b) => ({ ...b, name: cleanName(name) }));
+    editBudget(id: string, name: string, scope: Scope) {
+      updateBudget(id, (b) => ({ ...b, name: cleanName(name), scope }));
     },
 
     selectBudget(id: string) {

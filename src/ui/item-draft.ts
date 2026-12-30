@@ -4,7 +4,16 @@ import { findCategory, type Category } from '../core/categories';
 import { isIsoDate } from '../core/dates';
 import { formatExact, parseAmount } from '../core/money';
 import { scheduleStart } from '../core/occurrences';
-import type { Cents, DeductionType, IsoDate, Item, Kind, Paycheck, Schedule } from '../core/types';
+import type {
+  AmountChange,
+  Cents,
+  DeductionType,
+  IsoDate,
+  Item,
+  Kind,
+  Paycheck,
+  Schedule,
+} from '../core/types';
 import { MAX_INTERVAL, MAX_NOTE } from '../state/schema';
 import { cleanName, type NewCategory, type NewItem } from '../state/store';
 
@@ -58,6 +67,11 @@ export interface DeductionDraft {
   amount: string;
 }
 
+export interface ChangeDraft {
+  from: string;
+  amount: string;
+}
+
 /** What a "quick" retirement amount is saved as. */
 const RETIREMENT = { name: 'Retirement', type: 'retirement-pre' } as const;
 
@@ -97,10 +111,13 @@ export interface ItemDraft {
   /** Stub mode only. */
   gross: string;
   deductions: DeductionDraft[];
+  changes: ChangeDraft[];
 }
 
-export type TextField = Exclude<keyof ItemDraft, 'deductions'>;
-export type DraftErrors = Partial<Record<TextField | `deduction-${number}`, string>>;
+export type TextField = Exclude<keyof ItemDraft, 'deductions' | 'changes'>;
+export type DraftErrors = Partial<
+  Record<TextField | `${'deduction' | 'changeDate' | 'changeAmount'}-${number}`, string>
+>;
 
 export type DraftResult =
   { item: NewItem; newCategory?: NewCategory; errors?: undefined } | { errors: DraftErrors };
@@ -127,6 +144,7 @@ export function emptyDraft(kind: Kind, today: IsoDate): ItemDraft {
     match: '',
     gross: '',
     deductions: [],
+    changes: [],
   };
 }
 
@@ -202,6 +220,9 @@ export function draftOf(item: Item): ItemDraft {
     end: item.end ?? '',
     categoryId: item.categoryId,
     note: item.note ?? '',
+    ...(schedule.type !== 'once' && {
+      changes: (schedule.changes ?? []).map((c) => ({ ...c, amount: amountText(c.amount) })),
+    }),
     ...paycheckDraft(item),
   };
 }
@@ -227,6 +248,24 @@ function readPaycheck(draft: ItemDraft, errors: DraftErrors): Paycheck | undefin
   });
   if (!deductions.length && !match) return undefined;
   return { deductions, ...(match && { match }) };
+}
+
+/** Reads the later amounts, oldest first, adding to `errors`. Rows left blank are ignored. */
+function readChanges(draft: ItemDraft, errors: DraftErrors): AmountChange[] {
+  const changes: AmountChange[] = [];
+  draft.changes.forEach((row, i) => {
+    if (!row.from && !row.amount.trim()) return;
+    const amount = parseAmount(row.amount);
+    if (!isIsoDate(row.from)) errors[`changeDate-${i}`] = 'Enter a date.';
+    else if (row.from <= draft.date) {
+      errors[`changeDate-${i}`] = 'Pick a date after the first date.';
+    } else if (changes.some((c) => c.from === row.from)) {
+      errors[`changeDate-${i}`] = 'Another change has this date.';
+    }
+    if (!amount) errors[`changeAmount-${i}`] = 'Enter an amount above zero.';
+    changes.push({ from: row.from, amount: amount ?? 0 });
+  });
+  return changes.sort((a, b) => (a.from < b.from ? -1 : 1));
 }
 
 /** `original` is the item being edited; anything the form doesn't show is kept from it. */
@@ -260,9 +299,8 @@ export function readDraft(
   else if (end && end < draft.date) errors.end = 'This is before the first date.';
 
   const start = draft.date;
-  const changes =
-    original && original.schedule.type !== 'once' ? original.schedule.changes : undefined;
-  const base = { start, amount: amount ?? 0, ...(changes && { changes }) };
+  const changes = once ? [] : readChanges(draft, errors);
+  const base = { start, amount: amount ?? 0, ...(changes.length > 0 && { changes }) };
   let schedule: Schedule;
   if (draft.frequency === 'once') {
     schedule = { type: 'once', date: start, amount: base.amount };

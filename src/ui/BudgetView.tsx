@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useState } from 'preact/hooks';
 import { findCategory, sectionOf, type Section } from '../core/categories';
-import { formatDate } from '../core/describe';
+import { formatRange } from '../core/describe';
 import { ledger, totals } from '../core/ledger';
 import { resolveScope } from '../core/scope';
+import { occurrences } from '../core/occurrences';
 import { averagePer, ratePer, type Period } from '../core/snapshot';
-import type { Budget, Item } from '../core/types';
+import { dueWindow, type Window } from '../core/window';
+import type { Budget, IsoDate, Item } from '../core/types';
 import { MAX_ITEMS } from '../state/schema';
 import type { Store } from '../state/store';
 import { Charts } from './Charts';
@@ -13,7 +15,7 @@ import { ItemForm } from './ItemForm';
 import { ItemList } from './ItemList';
 import { Modal } from './Modal';
 import { Segments } from './Segments';
-import { Snapshot } from './Snapshot';
+import { Snapshot, type Mode } from './Snapshot';
 
 const VIEWS = [
   { id: 'items', label: 'Items' },
@@ -27,36 +29,73 @@ const SECTIONS: { id: Section; one: string }[] = [
 ];
 
 export function BudgetView({ store, budget }: { store: Store; budget: Budget }) {
-  const [period, setPeriod] = useState<Period>('month');
+  const [mode, setMode] = useState<Mode>('average');
+  const [window, setWindow] = useState<Window>('month');
+  /** A date in the week, month or year shown under "Actually due". Null follows today. */
+  const [showing, setShowing] = useState<IsoDate | null>(null);
   const [view, setView] = useState<'items' | 'charts'>('items');
   /** The item being edited, or the section of a new one. */
   const [editing, setEditing] = useState<Item | Section | null>(null);
   const custom = store.state.value.categories;
   const today = store.today.value;
-  const { whole } = resolveScope(budget.scope, today);
-  const average = (item: Item) => averagePer(period, item, whole, today);
+  const { whole, counted } = resolveScope(budget.scope, today);
+  /** Averages have no "all dates". */
+  const period: Period = window === 'all' ? 'month' : window;
+  const due = counted && dueWindow(window, showing ?? today, whole, counted);
+  const datesDue = new Map(
+    budget.items.map((i) => [i.id, due ? occurrences(i, due.range) : []] as const),
+  );
+  const dueFor = (item: Item) => datesDue.get(item.id) ?? [];
+  const averages = (item: Item) => ({
+    amount: averagePer(period, item, whole, today),
+    times: ratePer(period, item, whole, today),
+  });
+  const measure =
+    mode === 'average'
+      ? averages
+      : (item: Item) => ({
+          amount: dueFor(item).reduce((sum, o) => sum + o.amount, 0),
+          times: dueFor(item).length,
+        });
   const close = () => setEditing(null);
   const isNew = typeof editing === 'string';
   const sectionOfItem = (item: Item) => sectionOf(findCategory(item.categoryId, item.kind, custom));
   const section = editing === null || isNew ? editing : sectionOfItem(editing);
-  const lines = ledger(budget.items, custom, (item) => ({
-    amount: average(item),
-    times: ratePer(period, item, whole, today),
-  }));
+  const lines = ledger(budget.items, custom, measure);
 
   return (
     <>
       <h2 class="budget-title">{budget.name}</h2>
       <p class="hint">
-        {formatDate(whole.from)} to {formatDate(whole.to)}
+        {formatRange(whole)}
+        {budget.scope.include !== 'all' &&
+          counted &&
+          `. Counting ${formatRange(counted)} (${budget.scope.include === 'future' ? 'from today on' : 'before today'})`}
       </p>
       <Segments legend="View" options={VIEWS} value={view} onChange={setView} />
-      <Snapshot period={period} onPeriod={setPeriod} totals={totals(lines)} />
+      <Snapshot
+        mode={mode}
+        onMode={(next) => {
+          setMode(next);
+          setWindow(period);
+        }}
+        window={window}
+        onWindow={setWindow}
+        totals={totals(lines)}
+        averageLeft={totals(ledger(budget.items, custom, averages)).left}
+        due={due}
+        onMove={setShowing}
+      />
       {view === 'charts' && (
         <Charts
           key={budget.id}
           lines={lines}
-          period={period}
+          caption={mode === 'average' ? `Per ${period}` : 'Actually due'}
+          empty={
+            mode === 'average'
+              ? 'Nothing to draw yet. Averages count items that repeat, so add income and expenses under Items first.'
+              : 'Nothing is due in these dates.'
+          }
           onEdit={(id) => setEditing(budget.items.find((i) => i.id === id) ?? null)}
         />
       )}
@@ -67,8 +106,9 @@ export function BudgetView({ store, budget }: { store: Store; budget: Budget }) 
             section={id}
             items={budget.items.filter((i) => sectionOfItem(i) === id)}
             customCategories={custom}
-            average={average}
-            period={period}
+            amount={(item) => measure(item).amount}
+            per={mode === 'average' ? period : null}
+            due={dueFor}
             whole={whole}
             today={today}
             full={budget.items.length >= MAX_ITEMS}
@@ -79,9 +119,7 @@ export function BudgetView({ store, budget }: { store: Store; budget: Budget }) 
           />
         ))}
       {budget.items.length > 0 && (
-        <p class="hint">
-          Averages are rounded to the dollar, so rows can differ from totals by $1.
-        </p>
+        <p class="hint">Amounts are rounded to the dollar, so rows can differ from totals by $1.</p>
       )}
       <Modal
         open={editing !== null}
@@ -92,7 +130,7 @@ export function BudgetView({ store, budget }: { store: Store; budget: Budget }) 
         {editing !== null && (
           <ItemForm
             editing={editing}
-            today={today}
+            today={today > whole.to ? whole.from : today}
             customCategories={custom}
             onSave={(item, newCategory) => {
               store.saveItem(budget.id, item, isNew ? undefined : editing.id, newCategory);

@@ -42,7 +42,7 @@ export function PaycheckFields({ draft, errors, open, onOpen, onChange }: Props)
   );
 
   return (
-    <details class="paycheck" open={open} onToggle={(e) => onOpen(e.currentTarget.open)}>
+    <details class="extra" open={open} onToggle={(e) => onOpen(e.currentTarget.open)}>
       <summary>Paycheck details (optional)</summary>
       <div class="form">
         <p class="hint">

@@ -195,6 +195,7 @@ p {
 .btn-small {
   font-size: var(--fs-small);
   padding: 6px 10px;
+  min-width: var(--target);
   min-height: var(--target);
   white-space: nowrap;
 }
@@ -280,6 +281,10 @@ p {
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface-2);
+}
+
+.segments + .segments {
+  margin-top: 8px;
 }
 
 .segments label {
@@ -455,11 +460,11 @@ summary {
   cursor: pointer;
 }
 
-.paycheck .form {
+.extra .form {
   align-items: flex-start;
 }
 
-.paycheck .form > .field,
+.extra .form > .field,
 .deduction {
   align-self: stretch;
 }

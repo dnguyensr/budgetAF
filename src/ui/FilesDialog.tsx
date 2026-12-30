@@ -36,7 +36,7 @@ function backUp(store: Store) {
 function Export({ store, budget }: { store: Store; budget: Budget }) {
   const today = store.today.value;
   const { categories } = store.state.value;
-  const { whole } = resolveScope(budget.scope, today);
+  const { whole, counted } = resolveScope(budget.scope, today);
   return (
     <>
       <section>
@@ -53,7 +53,7 @@ function Export({ store, budget }: { store: Store; budget: Budget }) {
         <h3>Export “{budget.name}”</h3>
         <p class="hint">
           The budget file opens in budgetAF. The other two open in a spreadsheet: averages for each
-          item, or every payment by date.
+          item, or every payment by date that the budget counts.
         </p>
         <div class="button-row">
           <button
@@ -86,7 +86,7 @@ function Export({ store, budget }: { store: Store; budget: Budget }) {
             onClick={() =>
               downloadText(
                 fileName(`${budget.name} payments`, today, 'csv'),
-                paymentsCsv(budget.items, categories, whole),
+                paymentsCsv(counted ? budget.items : [], categories, counted ?? whole),
               )
             }
           >

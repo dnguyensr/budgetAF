@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import type { Budget, Item } from '../../../src/core/types';
+import { defaultScope } from '../../../src/core/scope';
 import { MAX_BUDGETS, MAX_ITEMS, MAX_NAME, parseSaved } from '../../../src/state/schema';
 import { STORAGE_KEY, UNREADABLE_PREFIX } from '../../../src/state/storage';
 import { createStore } from '../../../src/state/store';
-import { budgetOf, memoryStorage, NOW, rent, savedWith, withoutId } from '../helpers';
+import { budgetOf, memoryStorage, NOW, rent, savedWith, withoutId, TODAY } from '../helpers';
 
 function setup(...budgets: Budget[]) {
   const storage = memoryStorage(
@@ -45,7 +46,7 @@ describe('budgets', () => {
   it('renames, selects, deletes and undoes', () => {
     const { store } = setup(budgetOf([]), budgetOf([], { id: 'trip', name: 'Trip' }));
     store.selectBudget('trip');
-    store.renameBudget('trip', 'Japan');
+    store.editBudget('trip', 'Japan', defaultScope(TODAY));
     expect(store.budget.value?.name).toBe('Japan');
     store.deleteBudget(store.budget.value as Budget);
     expect(store.budget.value?.name).toBe('Home');
@@ -232,7 +233,7 @@ describe('saving and other tabs', () => {
     store.createBudget('A');
     expect(store.saveFailed.value).toBe(true);
     storage.fail.writes = false;
-    store.renameBudget('id1', 'B');
+    store.editBudget('id1', 'B', defaultScope(TODAY));
     expect(store.saveFailed.value).toBe(false);
   });
 

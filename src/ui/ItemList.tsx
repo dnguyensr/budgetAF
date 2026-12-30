@@ -2,16 +2,21 @@
 import { findCategory, type Category, type Section } from '../core/categories';
 import { describeSchedule, formatDate } from '../core/describe';
 import { formatDollars, formatExact } from '../core/money';
-import { amountOn, scheduleStart } from '../core/occurrences';
-import { itemStatus, type ItemStatus, type Period } from '../core/snapshot';
-import type { DateRange, IsoDate, Item, Paycheck } from '../core/types';
+import { amountOn, scheduleStart, type Occurrence } from '../core/occurrences';
+import { itemStatus, type ItemStatus } from '../core/snapshot';
+import type { Period } from '../core/snapshot';
+import type { AmountChange, DateRange, IsoDate, Item, Paycheck } from '../core/types';
 
 interface Props {
   section: Section;
   items: Item[];
   customCategories: readonly Category[];
-  average: (item: Item) => number;
-  period: Period;
+  /** An item's cost, in cents: its average, or what is due. */
+  amount: (item: Item) => number;
+  /** "month" for averages, or null when showing what is due. */
+  per: Period | null;
+  /** The dates behind the amount, when showing what is due. */
+  due: (item: Item) => Occurrence[];
   whole: DateRange;
   today: IsoDate;
   /** No room for more items. */
@@ -29,6 +34,8 @@ const NOT_COUNTED: Record<Exclude<ItemStatus, 'active'>, string> = {
   ended: 'Ended',
   later: "Starts after this budget's dates",
 };
+
+const MAX_DATES = 3;
 
 const TEXT: Record<Section, { title: string; add: string; empty: string }> = {
   income: {
@@ -57,9 +64,9 @@ function describePaycheck({ deductions, match }: Paycheck): string {
   return `Plus ${parts.filter(Boolean).join(' and ')}`;
 }
 
-/** One section of the budget, grouped by category, with each group's average. */
+/** One section of the budget, grouped by category, with each group's total. */
 export function ItemList(props: Props) {
-  const { section, items, customCategories, average, period, full, onAdd } = props;
+  const { section, items, customCategories, amount, per, full, onAdd } = props;
   const { title, add, empty } = TEXT[section];
 
   const groups = new Map<string, { category: Category; items: Item[] }>();
@@ -70,7 +77,7 @@ export function ItemList(props: Props) {
     groups.set(category.id, group);
   }
   const sorted = [...groups.values()]
-    .map((g) => ({ ...g, total: g.items.reduce((sum, i) => sum + average(i), 0) }))
+    .map((g) => ({ ...g, total: g.items.reduce((sum, i) => sum + amount(i), 0) }))
     .sort((a, b) => b.total - a.total || a.category.name.localeCompare(b.category.name));
 
   return (
@@ -88,7 +95,7 @@ export function ItemList(props: Props) {
             <span>{category.name}</span>
             <span>
               {formatDollars(total)}
-              <span class="visually-hidden"> per {period}</span>
+              {per && <span class="visually-hidden"> per {per}</span>}
             </span>
           </h4>
           <ul>
@@ -102,10 +109,30 @@ export function ItemList(props: Props) {
   );
 }
 
+function nextChange({ schedule }: Item, after: IsoDate): AmountChange | undefined {
+  if (schedule.type === 'once') return undefined;
+  return schedule.changes
+    ?.filter((c) => c.from > after)
+    .sort((a, b) => (a.from < b.from ? -1 : 1))[0];
+}
+
+function notDue(item: Item, dates: IsoDate[]): string | false {
+  if (item.paused) return NOT_COUNTED.paused;
+  return dates.length === 0 && 'Nothing due';
+}
+
+/** The first few dates; a year of weekly ones would bury the rest. */
+function listDates(dates: IsoDate[]): string {
+  const more = dates.length - MAX_DATES;
+  const shown = dates.slice(0, MAX_DATES).map(formatDate).join('; ');
+  return more > 0 ? `${shown}; and ${more} more` : shown;
+}
+
 function Row({
   item,
-  average,
-  period,
+  amount,
+  per,
+  due,
   whole,
   today,
   onEdit,
@@ -114,25 +141,35 @@ function Row({
 }: Props & { item: Item }) {
   const status = itemStatus(item, whole, today);
   const start = scheduleStart(item.schedule);
-  const amount = formatExact(amountOn(item.schedule, today > start ? today : start));
+  const asOf = today > start ? today : start;
+  const next = nextChange(item, asOf);
+  const dates = per ? [] : due(item).map((o) => o.date);
+  /** Every item with a date counts toward what's due; averages leave some out. */
+  const notCounted = per ? status !== 'active' && NOT_COUNTED[status] : notDue(item, dates);
   return (
     <li class="row" data-testid={`item-${item.name}`}>
       <div class="row-main">
         <strong>{item.name}</strong>
         <span class="hint">
-          {amount} {describeSchedule(item.schedule)}
+          {formatExact(amountOn(item.schedule, asOf))} {describeSchedule(item.schedule)}
           {item.end && `, until ${formatDate(item.end)}`}
         </span>
+        {next && (
+          <span class="hint">
+            {formatExact(next.amount)} from {formatDate(next.from)}
+          </span>
+        )}
+        {dates.length > 0 && <span class="hint">Due {listDates(dates)}</span>}
         {item.paycheck && <span class="hint">{describePaycheck(item.paycheck)}</span>}
         {item.note && <span class="hint">{item.note}</span>}
       </div>
-      {status === 'active' ? (
-        <span class="row-average">
-          {formatDollars(average(item))}
-          <span class="hint">/{period}</span>
-        </span>
+      {notCounted ? (
+        <span class="tag">{notCounted}</span>
       ) : (
-        <span class="tag">{NOT_COUNTED[status]}</span>
+        <span class="row-average">
+          {formatDollars(amount(item))}
+          {per && <span class="hint">/{per}</span>}
+        </span>
       )}
       <div class="button-row">
         <button

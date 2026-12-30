@@ -50,6 +50,21 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await seriousViolations(page)).toEqual([]);
   });
 
+  test(`accessibility (axe): dates, ${colorScheme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await fillBudget(page);
+    await page.getByText('Actually due', { exact: true }).click();
+    expect(await seriousViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Edit budget' }).click();
+    await page.getByLabel('Covers').selectOption('Dates I choose');
+    expect(await seriousViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('button', { name: 'Edit Rent' }).click();
+    await page.getByText('Amount changes (optional)').click();
+    await page.getByRole('button', { name: 'Add a change' }).click();
+    expect(await seriousViolations(page)).toEqual([]);
+  });
+
   test(`accessibility (axe): pay stub, ${colorScheme} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await fillBudget(page);

@@ -30,6 +30,11 @@ export function periodStart(
   return `${year + skip}-01-01`;
 }
 
+/** 12 months from the start of this one, so upcoming bills are always inside it. */
+export function defaultScope(today: IsoDate): Scope {
+  return { length: 'year', start: periodStart('month', 'this', today), include: 'all' };
+}
+
 function lastDay(scope: Scope): IsoDate {
   switch (scope.length) {
     case 'week':
