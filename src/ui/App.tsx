@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import type { Store } from '../state/store';
+import { BudgetBar } from './BudgetBar';
+import { BudgetView } from './BudgetView';
+import { NameForm } from './NameForm';
 import { ThemeToggle } from './ThemeToggle';
+import { UndoToast } from './UndoToast';
 
-/** Placeholder shell: proves the tooling end to end until the first budget view exists. */
-export function App() {
+export function App({ store }: { store: Store }) {
+  const budget = store.budget.value;
   return (
     <>
       <header class="site-header">
@@ -10,17 +15,58 @@ export function App() {
           <h1>
             budget<span class="brand-accent">AF</span>
           </h1>
-          <p class="tagline">A private monthly budget</p>
+          <p class="tagline">What your life costs per week, month and year</p>
         </div>
         <ThemeToggle />
       </header>
+      {store.loadStatus === 'unavailable' && (
+        <p class="notice" role="status">
+          This browser isn't letting budgetAF save. You can still use it, but your budget will be
+          gone when you close the page.
+        </p>
+      )}
+      {store.loadStatus === 'unreadable' && (
+        <p class="notice" role="status">
+          Your saved budget couldn't be read, so you're starting fresh. The old data was kept in
+          this browser's storage and hasn't been deleted.
+        </p>
+      )}
+      {store.saveFailed.value && (
+        <p class="notice" role="alert">
+          Your last change couldn't be saved. The browser's storage may be full.
+        </p>
+      )}
       <main>
-        <p>Nothing to budget yet. The app is under construction.</p>
+        {budget ? (
+          <>
+            <BudgetBar store={store} budget={budget} />
+            <BudgetView store={store} budget={budget} />
+          </>
+        ) : (
+          <section class="panel">
+            <h2>Start a budget</h2>
+            <p>
+              Add what you take home and what you pay for, however often each happens. budgetAF
+              works out what it comes to per week, per month and per year.
+            </p>
+            <NameForm
+              label="Budget name"
+              initial="My budget"
+              submit="Create budget"
+              onSubmit={(name) => store.createBudget(name)}
+            />
+          </section>
+        )}
       </main>
       <footer class="site-footer hint">
+        <p>
+          Your budget is saved only in this browser. No accounts, no tracking. Clearing this site's
+          data erases it.
+        </p>
         <a href="https://github.com/dnguyensr/budgetAF">Source code</a>
         <a href={`${import.meta.env.BASE_URL}third-party-licenses.txt`}>Third-party notices</a>
       </footer>
+      <UndoToast store={store} />
     </>
   );
 }

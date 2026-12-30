@@ -14,6 +14,47 @@ export const test = base.extend({
 
 export { expect };
 
+export async function startBudget(page: Page) {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create budget' }).click();
+}
+
+/** Adds an item through the form. `often` is the visible choice, such as "Every 2 weeks". */
+export async function addItem(
+  page: Page,
+  kind: 'income' | 'an expense',
+  item: { name: string; amount: string; often?: string; category?: string },
+) {
+  await page.getByRole('button', { name: `Add ${kind}`, exact: true }).click();
+  const form = page.getByRole('dialog');
+  if (kind === 'an expense') {
+    await form.getByLabel('Category').selectOption(item.category ?? 'Housing');
+  }
+  await form.getByLabel('Name (optional)').fill(item.name);
+  await form.getByLabel(/mount \(\$\)/).fill(item.amount);
+  if (item.often) await form.getByLabel('How often').selectOption(item.often);
+  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(form).toBeHidden();
+}
+
+export async function fillBudget(page: Page) {
+  await startBudget(page);
+  await addItem(page, 'income', { name: 'Pay', amount: '2000', often: 'Every 2 weeks' });
+  await addItem(page, 'an expense', { name: 'Rent', amount: '1,800' });
+  await addItem(page, 'an expense', {
+    name: 'Groceries',
+    amount: '125.50',
+    often: 'Every week',
+    category: 'Groceries',
+  });
+}
+
+export async function expectTotals(page: Page, income: string, expenses: string, left: string) {
+  await expect(page.getByTestId('total-income')).toHaveText(income);
+  await expect(page.getByTestId('total-expenses')).toHaveText(expenses);
+  await expect(page.getByTestId('total-left')).toHaveText(left);
+}
+
 /**
  * Serious/critical axe violations on the page. Skipped on Firefox: Playwright's Firefox build
  * crashes intermittently while axe runs after a modal <dialog> has been used. axe checks the

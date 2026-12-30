@@ -19,7 +19,14 @@ interface Example {
 // Expected values were worked out independently of the engine. Don't regenerate them from it.
 describe('worked examples', () => {
   it.each(examples as Example[])('$name', ({ schedule, end, from, to, ...expected }) => {
-    const item: Item = { id: 'x', name: 'x', kind: 'expense', schedule, ...(end && { end }) };
+    const item: Item = {
+      id: 'x',
+      name: 'x',
+      kind: 'expense',
+      categoryId: 'housing',
+      schedule,
+      ...(end && { end }),
+    };
     const found = occurrences(item, { from, to });
     expect({
       count: found.length,

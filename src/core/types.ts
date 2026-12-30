@@ -44,14 +44,19 @@ export interface SemiMonthlySchedule {
 
 export type Schedule = OnceSchedule | EverySchedule | SemiMonthlySchedule;
 
+export type Kind = 'income' | 'expense';
+
 export interface Item {
   id: string;
   name: string;
-  kind: 'income' | 'expense';
+  kind: Kind;
+  /** A default category's ID or one of the user's own. Unknown IDs show as "Other". */
+  categoryId: string;
   schedule: Schedule;
   /** Last date the item can fall on. */
   end?: IsoDate;
   paused?: boolean;
+  note?: string;
 }
 
 export interface Scope {
@@ -63,4 +68,11 @@ export interface Scope {
   end?: IsoDate;
   /** 'future' counts from today; 'past' counts up to yesterday. */
   include: 'all' | 'future' | 'past';
+}
+
+export interface Budget {
+  id: string;
+  name: string;
+  scope: Scope;
+  items: Item[];
 }

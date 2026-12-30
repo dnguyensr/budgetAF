@@ -9,6 +9,7 @@ const item = (schedule: Schedule, extra: Partial<Item> = {}): Item => ({
   id: 'x',
   name: 'x',
   kind: 'expense',
+  categoryId: 'housing',
   schedule,
   ...extra,
 });

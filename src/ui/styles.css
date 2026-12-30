@@ -203,3 +203,277 @@ p {
   gap: 8px 16px;
   margin-top: 32px;
 }
+
+/* Panels */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px;
+  margin: 14px 0;
+  box-shadow: var(--shadow);
+}
+
+.panel > * + * {
+  margin-top: 12px;
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.budget-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.budget-title {
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+
+/* Snapshot */
+.segments {
+  display: flex;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.segments label {
+  flex: 1;
+  cursor: pointer;
+}
+
+.segments input {
+  position: absolute;
+  opacity: 0;
+}
+
+.segments label span {
+  display: grid;
+  place-items: center;
+  min-height: var(--target);
+  border-radius: 7px;
+  font-weight: 600;
+}
+
+.segments input:checked + span {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.segments input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 0;
+  text-align: center;
+}
+
+.summary-grid dt {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.summary-grid dd {
+  margin: 2px 0 0;
+  font-size: clamp(1rem, 0.7rem + 1.6vw, 1.4rem);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.good {
+  color: var(--good);
+}
+
+.bad,
+.error {
+  color: var(--bad);
+}
+
+/* Items */
+.group h4 {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 12px;
+  align-items: start;
+  padding: 10px 0;
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.row-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.row-average {
+  font-weight: 700;
+}
+
+.row .button-row {
+  grid-column: 1 / -1;
+}
+
+.tag {
+  max-width: 11rem;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+/* Forms */
+.form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.field label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.field input,
+.field select {
+  width: 100%;
+  min-height: var(--target);
+  padding: 6px 10px;
+  /* 16px or iPhones zoom in when a field gets focus. */
+  font: inherit;
+  font-size: 1rem;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.field [aria-invalid] {
+  border-color: var(--bad);
+}
+
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.field-row .field {
+  flex: 1 1 11rem;
+}
+
+/* Dialog */
+.dialog {
+  width: min(520px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.dialog-head h2 {
+  font-size: 1.15rem;
+}
+
+/* Undo */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+  overflow-wrap: anywhere;
+}
+
+.toast .link-button {
+  min-height: var(--target);
+  color: var(--bg);
+  font-weight: 700;
+}
+
+.toast .link-button:focus-visible {
+  outline-color: var(--bg);
+}
+
+/* Leave room to scroll the last buttons clear of the undo message. */
+.site-footer {
+  padding-bottom: 64px;
+}
+
+.site-footer p {
+  flex-basis: 100%;
+}

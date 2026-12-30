@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { expect, seriousViolations, test } from './fixtures';
+import { addItem, expect, fillBudget, seriousViolations, test } from './fixtures';
 
 test('loads at the GitHub Pages base path without errors', async ({ page }) => {
   const errors: string[] = [];
@@ -27,14 +27,27 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await page.goto('./');
     expect(await seriousViolations(page)).toEqual([]);
+    await fillBudget(page);
+    expect(await seriousViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Delete Rent' }).click();
+    expect(await seriousViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Add an expense' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+    expect(await seriousViolations(page)).toEqual([]);
   });
 }
 
 test('no horizontal page scrolling at phone width', async ({ page }) => {
+  const overflow = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
   await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto('./');
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
+  await fillBudget(page);
+  await addItem(page, 'an expense', { name: 'W'.repeat(60), amount: '99,999,999.99' });
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Edit Rent' }).click();
+  await page.getByLabel('How often').selectOption('Twice a month');
+  const dialog = page.getByRole('dialog');
+  expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);
 });

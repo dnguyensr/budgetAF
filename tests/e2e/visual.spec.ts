@@ -6,7 +6,7 @@
  */
 import { existsSync } from 'node:fs';
 import type { Page, TestInfo } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, fillBudget, test } from './fixtures';
 
 test.skip(process.platform !== 'linux', 'Screenshot baselines are Linux-only; use test:e2e:docker');
 
@@ -28,6 +28,11 @@ for (const scheme of ['light', 'dark'] as const) {
     test('first visit', async ({ page }, testInfo) => {
       await page.goto('./');
       await snap(page, testInfo, `empty-${scheme}.png`);
+    });
+
+    test('a filled-in budget', async ({ page }, testInfo) => {
+      await fillBudget(page);
+      await snap(page, testInfo, `budget-${scheme}.png`);
     });
   });
 }
