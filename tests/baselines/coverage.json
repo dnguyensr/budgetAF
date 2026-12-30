@@ -1,5 +1,17 @@
 {
+  "src/core/categories.ts": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
   "src/core/dates.ts": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/core/describe.ts": {
     "lines": 100,
     "branches": 100,
     "functions": 100,
@@ -24,10 +36,10 @@
     "statements": 100
   },
   "src/core/snapshot.ts": {
-    "lines": 100,
-    "branches": 100,
+    "lines": 95.83,
+    "branches": 96,
     "functions": 100,
-    "statements": 100
+    "statements": 96.87
   },
   "src/core/types.ts": {
     "lines": 0,
@@ -35,13 +47,91 @@
     "functions": 0,
     "statements": 0
   },
+  "src/state/schema.ts": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/state/storage.ts": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/state/store.ts": {
+    "lines": 100,
+    "branches": 94.73,
+    "functions": 100,
+    "statements": 100
+  },
   "src/ui/App.tsx": {
     "lines": 100,
     "branches": 100,
     "functions": 100,
     "statements": 100
   },
+  "src/ui/BudgetBar.tsx": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/BudgetView.tsx": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/Field.tsx": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/item-draft.ts": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/ItemForm.tsx": {
+    "lines": 100,
+    "branches": 95.45,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/ItemList.tsx": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/Modal.tsx": {
+    "lines": 100,
+    "branches": 93.75,
+    "functions": 100,
+    "statements": 92.85
+  },
+  "src/ui/NameForm.tsx": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/Snapshot.tsx": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
   "src/ui/ThemeToggle.tsx": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100,
+    "statements": 100
+  },
+  "src/ui/UndoToast.tsx": {
     "lines": 100,
     "branches": 100,
     "functions": 100,

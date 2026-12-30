@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { expect, test } from './fixtures';
+import { addItem, expect, expectTotals, fillBudget, test } from './fixtures';
 
 test('is installable: manifest and icons are served', async ({ page, request }) => {
   await page.goto('./');
@@ -19,10 +19,12 @@ test('works offline after the first visit', async ({ page, context, browserName 
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
+  await fillBudget(page);
+
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('budgetAF');
-  await page.getByRole('button', { name: /^Theme: System/ }).click();
-  await expect(page.getByRole('button', { name: /^Theme: Light/ })).toBeVisible();
+  await expectTotals(page, '$4,333', '$2,344', '$1,989');
+  await addItem(page, 'an expense', { name: 'Phone', amount: '50' });
+  await expectTotals(page, '$4,333', '$2,394', '$1,939');
   await context.setOffline(false);
 });

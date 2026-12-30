@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { parseSaved } from '../../../src/state/schema';
+import {
+  draftOf,
+  emptyDraft,
+  FREQUENCIES,
+  readDraft,
+  type ItemDraft,
+} from '../../../src/ui/item-draft';
+import type { Item, Schedule } from '../../../src/core/types';
+import { budgetOf, rent, savedWith, TODAY, withoutId } from '../helpers';
+
+const draft = (change: Partial<ItemDraft> = {}): ItemDraft => ({
+  ...emptyDraft('expense', TODAY),
+  name: 'Rent',
+  amount: '1,800',
+  ...change,
+});
+const read = (change: Partial<ItemDraft>, original?: Item) => {
+  const result = readDraft(draft(change), original);
+  if (result.errors) throw new Error(JSON.stringify(result.errors));
+  return result;
+};
+
+describe('readDraft', () => {
+  it.each<[Partial<ItemDraft>, object]>([
+    [{ frequency: 'week2' }, { type: 'every', unit: 'week', interval: 2 }],
+    [{ frequency: 'month12' }, { type: 'every', unit: 'month', interval: 12 }],
+    [
+      { frequency: 'custom', interval: '6', unit: 'week' },
+      { type: 'every', unit: 'week', interval: 6 },
+    ],
+    [{ frequency: 'semiMonthly' }, { type: 'semiMonthly', days: [1, 15] }],
+    [{ frequency: 'once' }, { type: 'once', date: TODAY, amount: 180000 }],
+  ])('%j', (change, schedule) => {
+    expect(read(change).item.schedule).toMatchObject(schedule);
+  });
+
+  it('leaves out what was left empty', () => {
+    expect(read({}).item).not.toHaveProperty('end');
+    expect(read({}).item).not.toHaveProperty('note');
+    expect(read({ end: '2027-01-01', note: ' hi ' }).item).toMatchObject({
+      end: '2027-01-01',
+      note: 'hi',
+    });
+    expect(read({ frequency: 'once', end: '2020-01-01' }).item).not.toHaveProperty('end');
+  });
+
+  it('passes on a new category name', () => {
+    expect(read({ categoryId: 'new', newCategory: ' Pets ' }).newCategory).toBe('Pets');
+  });
+
+  it.each<[Partial<ItemDraft>, (keyof ItemDraft)[]]>([
+    [{ name: '  ', amount: '' }, ['name', 'amount']],
+    [{ amount: '0' }, ['amount']],
+    [{ amount: '12.345' }, ['amount']],
+    [{ date: '' }, ['date']],
+    [{ end: '2027' }, ['end']],
+    [{ end: '2026-11-07' }, ['end']],
+    [{ categoryId: 'new' }, ['newCategory']],
+    [{ frequency: 'custom', interval: '0' }, ['interval']],
+    [{ frequency: 'custom', interval: '1.5' }, ['interval']],
+    [{ frequency: 'custom', interval: '121' }, ['interval']],
+    [{ frequency: 'semiMonthly', day1: '0', day2: '32' }, ['day1', 'day2']],
+    [{ frequency: 'semiMonthly', day1: '5', day2: ' 5' }, ['day2']],
+  ])('explains what is wrong with %j', (change, fields) => {
+    const { errors } = readDraft(draft(change));
+    expect(Object.keys(errors ?? {}).sort()).toEqual([...fields].sort());
+  });
+});
+
+describe('editing', () => {
+  const start = '2026-03-31';
+  it.each<Schedule>([
+    { type: 'once', date: start, amount: 1 },
+    { type: 'semiMonthly', days: [20, 5], start, amount: 123456 },
+    { type: 'every', unit: 'month', interval: 6, start, amount: 99 },
+    {
+      type: 'every',
+      unit: 'week',
+      interval: 7,
+      start,
+      amount: 100,
+      changes: [{ from: '2027-01-01', amount: 200 }],
+    },
+  ])('changes nothing when saved untouched: %j', (schedule) => {
+    const item = rent({ schedule, note: 'n', paused: true });
+    const once = schedule.type === 'once';
+    const original = once ? item : { ...item, end: '2028-01-01' };
+    const result = readDraft(draftOf(original), original);
+    expect(result.errors).toBeUndefined();
+    expect(result).toEqual({ item: withoutId(original) });
+  });
+});
+
+it('never accepts something that could not be loaded again', () => {
+  const text = fc.oneof(fc.string({ maxLength: 80 }), fc.constantFrom('1', '15', '31', '2.50'));
+  const date = fc.constantFrom('2026-01-31', '2026-02-30', '2199-12-31', '', '2028-02-29');
+  const drafts = fc.record({
+    kind: fc.constantFrom('income' as const, 'expense' as const),
+    name: text,
+    amount: fc.oneof(text, fc.integer({ min: 1 }).map(String)),
+    frequency: fc.constantFrom(...FREQUENCIES.map((f) => f.id)),
+    interval: text,
+    unit: fc.constantFrom('week' as const, 'month' as const),
+    day1: text,
+    day2: text,
+    date,
+    end: date,
+    categoryId: fc.constantFrom('housing', 'paycheck'),
+    newCategory: text,
+    note: fc.string({ maxLength: 400 }),
+  });
+  let accepted = 0;
+  fc.assert(
+    fc.property(drafts, (d) => {
+      const result = readDraft(d);
+      if (result.errors) return;
+      accepted++;
+      const state = savedWith(budgetOf([{ ...result.item, id: 'x' }]));
+      expect(parseSaved(JSON.stringify(state))).toEqual(state);
+    }),
+    { numRuns: 2000 },
+  );
+  // Guards the test itself: it proves nothing if every draft was refused.
+  expect(accepted).toBeGreaterThan(50);
+});

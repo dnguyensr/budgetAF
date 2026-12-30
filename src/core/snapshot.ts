@@ -26,6 +26,22 @@ function timesPerYear(schedule: Schedule): number {
   }
 }
 
+/** Why an item does or doesn't count toward the averages. */
+export type ItemStatus = 'active' | 'paused' | 'once' | 'ended' | 'later';
+
+/** Today, or the nearest date inside the budget's period. */
+function nearestDate(whole: DateRange, today: IsoDate): IsoDate {
+  if (today < whole.from) return whole.from;
+  return today > whole.to ? whole.to : today;
+}
+
+export function itemStatus(item: Item, whole: DateRange, today: IsoDate): ItemStatus {
+  if (item.paused) return 'paused';
+  if (item.schedule.type === 'once') return 'once';
+  if (item.end !== undefined && item.end < nearestDate(whole, today)) return 'ended';
+  return scheduleStart(item.schedule) > whole.to ? 'later' : 'active';
+}
+
 /**
  * An item's average cost per week, month or year, in cents. Not rounded: round only to show it.
  *
@@ -34,10 +50,10 @@ function timesPerYear(schedule: Schedule): number {
  * paused and finished items don't.
  */
 export function averagePer(period: Period, item: Item, whole: DateRange, today: IsoDate): number {
+  if (itemStatus(item, whole, today) !== 'active') return 0;
   const start = scheduleStart(item.schedule);
-  let asOf = today < whole.from ? whole.from : today > whole.to ? whole.to : today;
-  if (item.paused || start > whole.to || (item.end !== undefined && item.end < asOf)) return 0;
-  if (start > asOf) asOf = start;
+  const nearest = nearestDate(whole, today);
+  const asOf = start > nearest ? start : nearest;
   return (amountOn(item.schedule, asOf) * timesPerYear(item.schedule)) / PER_YEAR[period];
 }
 

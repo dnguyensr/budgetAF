@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { describe, expect, it } from 'vitest';
+import type { Budget, Item } from '../../../src/core/types';
+import { MAX_BUDGETS, MAX_ITEMS, MAX_NAME, parseSaved } from '../../../src/state/schema';
+import { STORAGE_KEY } from '../../../src/state/storage';
+import { createStore } from '../../../src/state/store';
+import { budgetOf, memoryStorage, NOW, rent, savedWith, withoutId } from '../helpers';
+
+function setup(...budgets: Budget[]) {
+  const storage = memoryStorage(
+    budgets.length ? { [STORAGE_KEY]: JSON.stringify(savedWith(...budgets)) } : {},
+  );
+  let n = 0;
+  const clock = { now: NOW };
+  const store = createStore({ storage, now: () => clock.now, randomId: () => `id${++n}` });
+  const saved = () => parseSaved(storage.data.get(STORAGE_KEY) ?? '');
+  return { store, storage, saved, clock };
+}
+const items = (store: ReturnType<typeof setup>['store']) => store.budget.value?.items ?? [];
+
+describe('budgets', () => {
+  it('creates one covering 12 months from this month, selects and saves it', () => {
+    const { store, saved } = setup();
+    expect(store.budget.value).toBeUndefined();
+    store.createBudget('  My   budget ');
+    expect(store.budget.value).toEqual({
+      id: 'id1',
+      name: 'My budget',
+      scope: { length: 'year', start: '2026-11-01', include: 'all' },
+      items: [],
+    });
+    expect(saved()).toEqual(store.state.value);
+  });
+
+  it('duplicates with fresh IDs, leaving the original alone', () => {
+    const { store, saved } = setup(budgetOf([rent()], { name: 'N'.repeat(MAX_NAME) }));
+    store.duplicateBudget(store.budget.value as Budget);
+    expect(store.budget.value?.name).toBe(`${'N'.repeat(MAX_NAME - 7)} (copy)`);
+    expect(items(store)[0]?.id).not.toBe('rent');
+    store.deleteItem(store.budget.value?.id ?? '', items(store)[0] as Item);
+    expect(store.state.value.budgets[0]?.items).toHaveLength(1);
+    expect(saved()).not.toBeNull();
+  });
+
+  it('renames, selects, deletes and undoes', () => {
+    const { store } = setup(budgetOf([]), budgetOf([], { id: 'trip', name: 'Trip' }));
+    store.selectBudget('trip');
+    store.renameBudget('trip', 'Japan');
+    expect(store.budget.value?.name).toBe('Japan');
+    store.deleteBudget(store.budget.value as Budget);
+    expect(store.budget.value?.name).toBe('Home');
+    expect(store.undoable.value?.message).toBe('Deleted "Japan".');
+    store.undo();
+    expect(store.budget.value?.name).toBe('Japan');
+    expect(store.undoable.value).toBeNull();
+    store.undo();
+    expect(store.state.value.budgets).toHaveLength(2);
+  });
+
+  it('has no budget after deleting the last one', () => {
+    const { store } = setup(budgetOf([]));
+    store.deleteBudget(store.budget.value as Budget);
+    expect(store.budget.value).toBeUndefined();
+  });
+
+  it('stops at limits it could not load again', () => {
+    const { store, saved } = setup(
+      ...Array.from({ length: MAX_BUDGETS }, (_, i) => budgetOf([], { id: `b${i}` })),
+    );
+    store.createBudget('One more');
+    expect(store.state.value.budgets).toHaveLength(MAX_BUDGETS);
+    const many = Array.from({ length: MAX_ITEMS }, (_, i) => rent({ id: `r${i}` }));
+    const full = setup(budgetOf(many));
+    full.store.saveItem('home', withoutId(rent()));
+    expect(items(full.store)).toHaveLength(MAX_ITEMS);
+    expect(full.saved()).not.toBeNull();
+    expect(saved()).not.toBeNull();
+  });
+});
+
+describe('items', () => {
+  it('adds, edits, pauses, deletes and restores', () => {
+    const { store, saved } = setup(budgetOf([]), budgetOf([rent()], { id: 'other' }));
+    store.saveItem('home', withoutId(rent()));
+    expect(items(store)).toEqual([rent({ id: 'id1' })]);
+    store.saveItem('home', withoutId(rent({ name: 'Flat' })), 'id1');
+    expect(items(store)).toEqual([rent({ id: 'id1', name: 'Flat' })]);
+    store.setPaused('home', 'id1', true);
+    expect(items(store)[0]?.paused).toBe(true);
+    store.deleteItem('home', items(store)[0] as Item);
+    expect(items(store)).toEqual([]);
+    store.undo();
+    expect(items(store)).toHaveLength(1);
+    expect(store.state.value.budgets[1]?.items).toEqual([rent()]);
+    expect(saved()).toEqual(store.state.value);
+  });
+
+  it('forgets the undo once something else changes, or when dismissed', () => {
+    const { store } = setup(budgetOf([rent(), rent({ id: 'r2' })]));
+    store.deleteItem('home', rent());
+    store.setPaused('home', 'r2', true);
+    expect(store.undoable.value).toBeNull();
+    store.deleteItem('home', rent({ id: 'r2' }));
+    store.dismissUndo();
+    expect(store.undoable.value).toBeNull();
+  });
+
+  it('keeps an item whose original was deleted while it was being edited', () => {
+    const { store } = setup(budgetOf([]));
+    store.saveItem('home', withoutId(rent()), 'gone');
+    expect(items(store)).toEqual([rent({ id: 'gone' })]);
+  });
+});
+
+describe("the user's own categories", () => {
+  it('are created with an item, reused by name, and go with the last item', () => {
+    const { store } = setup(budgetOf([]));
+    store.saveItem('home', withoutId(rent({ name: 'Vet' })), undefined, ' Pets ');
+    store.saveItem('home', withoutId(rent({ name: 'Food' })), undefined, 'pets');
+    expect(store.state.value.categories).toEqual([{ id: 'id1', name: 'Pets', kind: 'expense' }]);
+    expect(items(store).map((i) => i.categoryId)).toEqual(['id1', 'id1']);
+    for (const item of items(store)) store.deleteItem('home', item);
+    expect(store.state.value.categories).toEqual([]);
+    store.undo();
+    expect(store.state.value.categories).toHaveLength(1);
+  });
+
+  it('use a default of the same name', () => {
+    const { store } = setup(budgetOf([]));
+    store.saveItem('home', withoutId(rent()), undefined, 'groceries');
+    expect(items(store)[0]?.categoryId).toBe('groceries');
+    expect(store.state.value.categories).toEqual([]);
+  });
+});
+
+describe('saving and other tabs', () => {
+  it('says when a save fails, and when it works again', () => {
+    const { store, storage } = setup();
+    storage.fail.writes = true;
+    store.createBudget('A');
+    expect(store.saveFailed.value).toBe(true);
+    storage.fail.writes = false;
+    store.renameBudget('id1', 'B');
+    expect(store.saveFailed.value).toBe(false);
+  });
+
+  it('works withoutId storage', () => {
+    const store = createStore({ storage: undefined });
+    store.createBudget('A');
+    expect(store.budget.value?.name).toBe('A');
+    expect(store.saveFailed.value).toBe(false);
+    expect(store.loadStatus).toBe('unavailable');
+  });
+
+  it('takes over what another tab saved, ignoring anything unreadable', () => {
+    const { store } = setup(budgetOf([rent()]));
+    store.deleteItem('home', rent());
+    store.adoptSaved(JSON.stringify(savedWith(budgetOf([], { name: 'Elsewhere' }))));
+    expect(store.budget.value?.name).toBe('Elsewhere');
+    expect(store.undoable.value).toBeNull();
+    store.adoptSaved(null);
+    store.adoptSaved('{broken');
+    expect(store.budget.value?.name).toBe('Elsewhere');
+  });
+
+  it('moves to the new day when asked', () => {
+    const { store, clock } = setup();
+    clock.now = new Date(2026, 10, 9, 0, 1);
+    expect(store.today.value).toBe('2026-11-08');
+    store.refreshToday();
+    expect(store.today.value).toBe('2026-11-09');
+  });
+});

@@ -4,7 +4,20 @@
 
 A private monthly budget that runs entirely in your browser.
 
-**Status:** early development. The build, tests and CI are in place; the budget itself isn't built yet.
+**Status:** early development, not published yet.
+
+## What it does
+
+- Add take-home income and expenses, each on its own schedule: weekly, every 2 weeks, twice a month, monthly, yearly, any number of weeks or months, or one time.
+- See what it averages out to per week, per month and per year, and what's left over.
+- Group items by category, including your own. Pause items, set an end date, and undo deletions.
+- Keep several budgets, and duplicate one to try out a change.
+- Works offline after the first visit.
+
+## Privacy
+
+- No accounts, no bank logins, no tracking or analytics.
+- Your budgets are saved in your browser's local storage and are never sent anywhere. Clearing your browser data erases them.
 
 ## Development
 

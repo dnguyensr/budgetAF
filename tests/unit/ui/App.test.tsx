@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Budget } from '../../../src/core/types';
+import { MAX_BUDGETS } from '../../../src/state/schema';
+import { STORAGE_KEY } from '../../../src/state/storage';
+import { createStore } from '../../../src/state/store';
 import { App } from '../../../src/ui/App';
+import { budgetOf, memoryStorage, NOW, rent, savedWith } from '../helpers';
 
 afterEach(() => {
   cleanup();
@@ -10,34 +15,286 @@ afterEach(() => {
   delete document.documentElement.dataset.theme;
 });
 
-describe('app shell', () => {
-  it('shows the name and links to the license notices', () => {
-    render(<App />);
+function show(budgets: Budget[] = [], text?: string, storage?: ReturnType<typeof memoryStorage>) {
+  const saved = text ?? JSON.stringify(savedWith(...budgets));
+  const used = storage ?? memoryStorage({ [STORAGE_KEY]: saved });
+  const store = createStore({ storage: used, now: () => NOW });
+  render(<App store={store} />);
+  return { store, storage: used };
+}
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const click = (name: string | RegExp) => fireEvent.click(button(name));
+const type = (label: string | RegExp, value: string) =>
+  fireEvent.input(screen.getByLabelText(label), { target: { value } });
+const choose = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const total = (name: 'income' | 'expenses' | 'left') =>
+  screen.getByTestId(`total-${name}`).textContent;
+const pay = rent({
+  id: 'pay',
+  name: 'Pay',
+  kind: 'income',
+  categoryId: 'paycheck',
+  schedule: { type: 'every', unit: 'week', interval: 2, start: '2026-11-06', amount: 200000 },
+});
+
+describe('first visit', () => {
+  it('creates a budget, then invites adding items', () => {
+    show();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('budgetAF');
-    expect(screen.getByRole('link', { name: 'Third-party notices' }).getAttribute('href')).toBe(
-      `${import.meta.env.BASE_URL}third-party-licenses.txt`,
-    );
+    click('Create budget');
+    expect(screen.getByRole('heading', { name: 'My budget' })).toBeTruthy();
+    expect(screen.getByText('Nov 1, 2026 to Oct 31, 2027')).toBeTruthy();
+    expect(screen.getByText(/Add your take-home pay/)).toBeTruthy();
+  });
+
+  it('asks for a name', () => {
+    show();
+    type('Budget name', '  ');
+    click('Create budget');
+    expect(screen.getByText('Enter a name.')).toBeTruthy();
+  });
+});
+
+describe('snapshot', () => {
+  it('shows averages per month, week and year', () => {
+    show([budgetOf([pay, rent()])]);
+    expect([total('income'), total('expenses'), total('left')]).toEqual([
+      '$4,333',
+      '$1,800',
+      '$2,533',
+    ]);
+    fireEvent.click(screen.getByLabelText('Weekly'));
+    expect([total('income'), total('expenses'), total('left')]).toEqual(['$1,000', '$415', '$585']);
+    fireEvent.click(screen.getByLabelText('Annual'));
+    expect([total('income'), total('expenses'), total('left')]).toEqual([
+      '$52,000',
+      '$21,600',
+      '$30,400',
+    ]);
+  });
+
+  it('says how much is missing when expenses are higher', () => {
+    show([budgetOf([rent()])]);
+    expect(screen.getByText('Short by')).toBeTruthy();
+    expect(total('left')).toBe('$1,800');
+  });
+});
+
+describe('items', () => {
+  it('adds an expense in a new category', () => {
+    show([budgetOf([])]);
+    click('Add an expense');
+    type('Name', 'Vet plan');
+    type('Amount ($)', '90');
+    choose('How often', 'custom');
+    type('Every', '2');
+    choose('Weeks or months', 'month');
+    choose('Category', 'new');
+    type('New category name', 'Pets');
+    type('Note (optional)', 'Both cats');
+    click('Add');
+    const row = within(screen.getByTestId('item-Vet plan'));
+    expect(row.getByText('$90.00 every 2 months')).toBeTruthy();
+    expect(row.getByText('Both cats')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Pets/ }).textContent).toContain('$45');
+  });
+
+  it('adds semi-monthly income with an end date', () => {
+    show([budgetOf([])]);
+    click('Add income');
+    type('Name', 'Pay');
+    type('Take-home amount ($)', '2500');
+    choose('How often', 'semiMonthly');
+    type('First day of the month', '5');
+    type('Second day', '20');
+    type('Last date (optional)', '2027-03-05');
+    click('Add');
+    expect(total('income')).toBe('$5,000');
+    expect(screen.getByText(/on the 5th and 20th, until Mar 5, 2027/)).toBeTruthy();
+  });
+
+  it('explains mistakes and puts the cursor on the first one', () => {
+    show([budgetOf([])]);
+    click('Add an expense');
+    click('Add');
+    const name = screen.getByLabelText('Name');
+    expect(document.activeElement).toBe(name);
+    expect(name.getAttribute('aria-describedby')).toBe('item-name-error');
+    expect(screen.getByText(/Enter an amount above zero/)).toBeTruthy();
+  });
+
+  it('edits in place', () => {
+    show([budgetOf([rent()])]);
+    click('Edit Rent');
+    expect((screen.getByLabelText('Amount ($)') as HTMLInputElement).value).toBe('1,800.00');
+    type('Amount ($)', '1900');
+    click('Save changes');
+    expect(total('expenses')).toBe('$1,900');
+  });
+
+  it('closes without saving', () => {
+    show([budgetOf([rent()])]);
+    click('Edit Rent');
+    type('Amount ($)', '1900');
+    click('Close');
+    expect(total('expenses')).toBe('$1,800');
+    expect(screen.queryByLabelText('Amount ($)')).toBeNull();
+  });
+
+  it('pauses and resumes', () => {
+    show([budgetOf([rent()])]);
+    click('Pause Rent');
+    expect(total('expenses')).toBe('$0');
+    expect(screen.getByText('Paused')).toBeTruthy();
+    click('Resume Rent');
+    expect(total('expenses')).toBe('$1,800');
+  });
+
+  it('deletes with undo, moving focus to it', () => {
+    show([budgetOf([rent()])]);
+    click('Delete Rent');
+    expect(screen.queryByTestId('item-Rent')).toBeNull();
+    expect(document.activeElement).toBe(button('Undo'));
+    click('Undo');
+    expect(screen.getByTestId('item-Rent')).toBeTruthy();
+    click('Delete Rent');
+    click('Dismiss');
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  it('says why an item is not in the averages', () => {
+    const from = (start: string) =>
+      ({ type: 'every', unit: 'month', interval: 1, start, amount: 500 }) as const;
+    show([
+      budgetOf([
+        rent({ id: 'a', schedule: { type: 'once', date: '2026-12-01', amount: 500 } }),
+        rent({ id: 'b', schedule: from('2020-01-01'), end: '2026-11-07' }),
+        rent({ id: 'c', schedule: from('2027-11-01') }),
+      ]),
+    ]);
+    expect(screen.getByText('One time, not in averages')).toBeTruthy();
+    expect(screen.getByText('Ended')).toBeTruthy();
+    expect(screen.getByText("Starts after this budget's dates")).toBeTruthy();
+    expect(total('expenses')).toBe('$0');
+  });
+
+  it('puts the biggest category first', () => {
+    show([
+      budgetOf([
+        rent({ id: 'a', name: 'Gym', categoryId: 'health', paused: true }),
+        rent({ id: 'b', name: 'Doctor', categoryId: 'debt', paused: true }),
+        rent(),
+      ]),
+    ]);
+    const names = screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent);
+    expect(names[0]).toContain('Housing');
+    expect(names[1]).toContain('Debt payments');
+    expect(names[2]).toContain('Health');
+  });
+});
+
+describe('several budgets', () => {
+  it('creates, switches, renames, duplicates and deletes', () => {
+    show([budgetOf([rent()])]);
+    expect(screen.queryByLabelText('Budget')).toBeNull();
+    click('New budget');
+    type('Budget name', 'Trip');
+    click('Create budget');
+    expect(screen.getByRole('heading', { name: 'Trip' })).toBeTruthy();
+    choose('Budget', 'home');
+    expect(screen.getByRole('heading', { name: 'Home' })).toBeTruthy();
+    click('Rename');
+    type('Budget name', 'House');
+    click('Save name');
+    click('Duplicate');
+    expect(screen.getByRole('heading', { name: 'House (copy)' })).toBeTruthy();
+    expect(total('expenses')).toBe('$1,800');
+    click('Delete budget');
+    expect(screen.queryByRole('heading', { name: 'House (copy)' })).toBeNull();
+  });
+
+  it('stops offering new ones at the limit', () => {
+    show(Array.from({ length: MAX_BUDGETS }, (_, i) => budgetOf([], { id: `b${i}` })));
+    expect((button('New budget') as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('notices', () => {
+  it('says when saved data could not be read', () => {
+    show([], '{broken');
+    expect(screen.getByText(/couldn't be read/)).toBeTruthy();
+  });
+
+  it('says when the browser will not save', () => {
+    show([], undefined, memoryStorage({}, { reads: true }));
+    expect(screen.getByText(/isn't letting budgetAF save/)).toBeTruthy();
+  });
+
+  it('says when a change could not be saved', () => {
+    const { storage } = show([budgetOf([rent()])]);
+    storage.fail.writes = true;
+    click('Pause Rent');
+    expect(screen.getByRole('alert').textContent).toContain("couldn't be saved");
+  });
+});
+
+describe('dialogs', () => {
+  it('use the native modal when the browser has it', () => {
+    const proto = HTMLDialogElement.prototype;
+    const original = { showModal: proto.showModal, close: proto.close };
+    const showModal = vi.fn(function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    });
+    const close = vi.fn(function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    });
+    Object.assign(proto, { showModal, close });
+    try {
+      show([budgetOf([])]);
+      click('New budget');
+      expect(showModal).toHaveBeenCalledTimes(1);
+      click('Close');
+      expect(close).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.assign(proto, original);
+    }
+  });
+
+  it('still open and close without it', () => {
+    const proto = HTMLDialogElement.prototype;
+    const original = { showModal: proto.showModal, close: proto.close };
+    Object.assign(proto, { showModal: undefined, close: undefined });
+    try {
+      show([budgetOf([])]);
+      click('New budget');
+      expect(screen.getByRole('dialog', { name: 'New budget' })).toBeTruthy();
+      click('Close');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      Object.assign(proto, original);
+    }
   });
 });
 
 describe('theme', () => {
   it('cycles the theme and remembers it', () => {
-    render(<App />);
-    const button = screen.getByRole('button', { name: /^Theme: System/ });
-    fireEvent.click(button);
+    show();
+    const toggle = button(/^Theme: System/);
+    fireEvent.click(toggle);
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(localStorage.getItem('budgetaf:theme')).toBe('light');
-    fireEvent.click(button);
+    fireEvent.click(toggle);
     expect(document.documentElement.dataset.theme).toBe('dark');
-    fireEvent.click(button);
+    fireEvent.click(toggle);
     expect(document.documentElement.dataset.theme).toBeUndefined();
     expect(localStorage.getItem('budgetaf:theme')).toBeNull();
   });
 
   it('starts from the saved theme', () => {
     localStorage.setItem('budgetaf:theme', 'dark');
-    render(<App />);
-    expect(screen.getByRole('button', { name: /^Theme: Dark/ })).toBeTruthy();
+    show();
+    expect(button(/^Theme: Dark/)).toBeTruthy();
   });
 
   it('still switches when storage is blocked', () => {
@@ -47,8 +304,8 @@ describe('theme', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked);
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked);
     vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(blocked);
-    render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /^Theme: System/ }));
+    show();
+    click(/^Theme: System/);
     expect(document.documentElement.dataset.theme).toBe('light');
   });
 });
