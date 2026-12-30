@@ -14,6 +14,7 @@ import {
   NEW_CATEGORY,
   NEW_SAVED_CATEGORY,
   readDraft,
+  switchPayMode,
   usualFrequency,
   type DraftErrors,
   type Frequency,
@@ -22,24 +23,29 @@ import {
 } from './item-draft';
 import { moveStart } from './plan-draft';
 import { PlanFields } from './PlanFields';
-import { PaycheckFields } from './PaycheckFields';
+import { FullPaycheck, PaycheckExtras } from './PaycheckFields';
 
 interface Props {
-  /** The item to edit, or which list to add to. */
-  editing: Item | Section;
+  /** The item to edit, or what to add. */
+  editing: Item | Adding;
   /** What the first date starts out as. */
   today: IsoDate;
   customCategories: readonly Category[];
   onSave: (item: NewItem, newCategory?: NewCategory) => void;
 }
 
-const GROUP_LABELS = { income: 'Income', spending: 'Spending', saved: 'Savings and investments' };
+/** A list to add to, or income with everything on the pay stub. */
+export type Adding = Section | 'paycheck';
+
+const GROUP_LABELS = { income: 'Income', spending: 'Expenses', saved: 'Savings and investments' };
 
 export function ItemForm({ editing, today, customCategories, onSave }: Props) {
   const original = typeof editing === 'string' ? undefined : editing;
   const [draft, setDraft] = useState<ItemDraft>(() => {
     if (typeof editing === 'string') {
-      return emptyDraft(editing === 'income' ? 'income' : 'expense', today);
+      if (editing !== 'income' && editing !== 'paycheck') return emptyDraft('expense', today);
+      const empty = emptyDraft('income', today);
+      return editing === 'income' ? empty : { ...empty, ...switchPayMode(empty) };
     }
     const { id } = findCategory(editing.categoryId, editing.kind, customCategories);
     return { ...draftOf(editing), categoryId: id };
@@ -55,6 +61,15 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
     form.current?.querySelector<HTMLElement>('[aria-invalid]')?.focus();
   }, [errors]);
 
+  // The switch between take-home and full paycheck disappears when used, so move on from it.
+  const lastMode = useRef(draft.payMode);
+  useEffect(() => {
+    if (lastMode.current === draft.payMode) return;
+    lastMode.current = draft.payMode;
+    const id = draft.payMode === 'stub' ? 'item-gross' : 'item-amount';
+    form.current?.querySelector<HTMLElement>(`#${id}`)?.focus();
+  }, [draft.payMode]);
+
   const set = (change: Partial<ItemDraft>) => setDraft((d) => ({ ...d, ...change }));
   const chooseCategory = (categoryId: string) =>
     set({ categoryId, ...(!frequencyChosen && { frequency: usualFrequency(categoryId) }) });
@@ -63,7 +78,7 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
     ? original.kind === 'income'
       ? ['income']
       : ['spending', 'saved']
-    : [editing as Section];
+    : [editing === 'paycheck' ? 'income' : (editing as Section)];
   /** The name an item gets if none is typed. */
   const categoryName = isNewCategory(draft.categoryId)
     ? draft.newCategory
@@ -227,6 +242,9 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
         )}
       </div>
       {planned && <PlanFields draft={draft} errors={errors} onChange={set} />}
+      {income && draft.payMode === 'stub' && (
+        <FullPaycheck draft={draft} errors={errors} onChange={set} />
+      )}
       {!once && (
         <ChangeFields
           draft={draft}
@@ -236,8 +254,8 @@ export function ItemForm({ editing, today, customCategories, onSave }: Props) {
           onChange={set}
         />
       )}
-      {income && (
-        <PaycheckFields
+      {income && draft.payMode === 'quick' && (
+        <PaycheckExtras
           draft={draft}
           errors={errors}
           open={payOpen}

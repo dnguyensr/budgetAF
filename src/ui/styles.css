@@ -244,6 +244,10 @@ p {
   margin-top: 12px;
 }
 
+.panel-head .button-row {
+  justify-content: flex-end;
+}
+
 .panel-head {
   display: flex;
   justify-content: space-between;
@@ -425,7 +429,9 @@ p {
 .field input,
 .field select,
 .deduction input,
-.deduction select {
+.deduction select,
+.pay-line input,
+.pay-line select {
   width: 100%;
   min-width: 0;
   min-height: var(--target);
@@ -440,7 +446,8 @@ p {
 }
 
 .field [aria-invalid],
-.deduction [aria-invalid] {
+.deduction [aria-invalid],
+.pay-line [aria-invalid] {
   border-color: var(--bad);
 }
 
@@ -468,6 +475,65 @@ summary {
 .extra .form > .field,
 .deduction {
   align-self: stretch;
+}
+
+/* A pay stub's lines, then its totals */
+.pay-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.pay-group legend {
+  padding: 0 0 6px;
+  font-weight: 600;
+}
+
+.pay-group .link-button {
+  align-self: flex-start;
+  min-height: var(--target);
+}
+
+.pay-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8rem;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.pay-line .error {
+  grid-column: 1 / -1;
+}
+
+.pay-summary {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.pay-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pay-summary dd {
+  margin: 0;
+  text-align: end;
+}
+
+.pay-net {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-weight: 700;
 }
 
 .deduction {
@@ -618,7 +684,7 @@ summary {
 
 .flow {
   display: grid;
-  grid-template-columns: minmax(0, 7.25rem) minmax(0, 1fr) 6px minmax(0, 1.6fr) minmax(0, 7.5rem);
+  grid-template-columns: minmax(0, 7.25rem) minmax(0, 1fr) 6px minmax(0, 2.4fr) minmax(0, 7.5rem);
   gap: 0;
 }
 
@@ -647,13 +713,33 @@ summary {
   border-radius: 3px;
 }
 
+/* Stands inside the right side, between income and where it goes. */
+.flow .flow-take-home {
+  position: absolute;
+  width: 6px;
+  margin-left: -3px;
+}
+
+.flow-take-home-label {
+  position: absolute;
+  top: var(--under-bar);
+  font-size: var(--fs-small);
+  line-height: 1.25;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.flow-take-home-label strong {
+  display: block;
+}
+
 .flow-label {
   position: absolute;
   right: 0;
   left: 0;
   padding: 0 6px;
   font-size: var(--fs-small);
-  line-height: 1.3;
+  line-height: 1.25;
   transform: translateY(-50%);
 }
 
@@ -662,10 +748,23 @@ summary {
 }
 
 .flow-label > * {
-  display: block;
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .flow {
+    grid-template-columns: minmax(0, 5.25rem) minmax(0, 1fr) 6px minmax(0, 2.8fr) minmax(0, 6.75rem);
+  }
+
+  /* No room beside the names of the sources. */
+  .flow-take-home-label {
+    top: var(--under-sources);
+  }
 }
 
 table {

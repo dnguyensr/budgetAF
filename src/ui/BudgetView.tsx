@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { findCategory, sectionOf, type Section } from '../core/categories';
 import { formatRange } from '../core/describe';
-import { ledger, totals } from '../core/ledger';
+import { ledger, takeHomeOnly, totals } from '../core/ledger';
 import { resolveScope } from '../core/scope';
 import { occurrences } from '../core/occurrences';
 import { averagePer, ratePer, type Period } from '../core/snapshot';
@@ -11,7 +11,7 @@ import type { Budget, IsoDate, Item } from '../core/types';
 import { MAX_ITEMS } from '../state/schema';
 import type { Store } from '../state/store';
 import { Charts } from './Charts';
-import { ItemForm } from './ItemForm';
+import { ItemForm, type Adding } from './ItemForm';
 import { ItemList } from './ItemList';
 import { Modal } from './Modal';
 import { Segments } from './Segments';
@@ -22,11 +22,14 @@ const VIEWS = [
   { id: 'charts', label: 'Charts' },
 ] as const;
 
-const SECTIONS: { id: Section; one: string }[] = [
+const TITLES: { id: Adding; one: string }[] = [
   { id: 'income', one: 'income' },
-  { id: 'spending', one: 'an expense' },
+  { id: 'spending', one: 'expense' },
   { id: 'saved', one: 'savings' },
+  { id: 'paycheck', one: 'full paycheck' },
 ];
+
+const SECTIONS: Section[] = ['income', 'spending', 'saved'];
 
 export function BudgetView({ store, budget }: { store: Store; budget: Budget }) {
   const [mode, setMode] = useState<Mode>('average');
@@ -34,8 +37,9 @@ export function BudgetView({ store, budget }: { store: Store; budget: Budget }) 
   /** A date in the week, month or year shown under "Actually due". Null follows today. */
   const [showing, setShowing] = useState<IsoDate | null>(null);
   const [view, setView] = useState<'items' | 'charts'>('items');
-  /** The item being edited, or the section of a new one. */
-  const [editing, setEditing] = useState<Item | Section | null>(null);
+  const [fullPay, setFullPay] = useState(true);
+  /** The item being edited, or what is being added. */
+  const [editing, setEditing] = useState<Item | Adding | null>(null);
   const custom = store.state.value.categories;
   const today = store.today.value;
   const { whole, counted } = resolveScope(budget.scope, today);
@@ -61,7 +65,9 @@ export function BudgetView({ store, budget }: { store: Store; budget: Budget }) 
   const isNew = typeof editing === 'string';
   const sectionOfItem = (item: Item) => sectionOf(findCategory(item.categoryId, item.kind, custom));
   const section = editing === null || isNew ? editing : sectionOfItem(editing);
-  const lines = ledger(budget.items, custom, measure);
+  const allLines = ledger(budget.items, custom, measure);
+  const lines = fullPay ? allLines : takeHomeOnly(allLines);
+  const hasPayDetails = budget.items.some((i) => i.kind === 'income' && i.paycheck);
 
   return (
     <>
@@ -85,6 +91,8 @@ export function BudgetView({ store, budget }: { store: Store; budget: Budget }) 
         averageLeft={totals(ledger(budget.items, custom, averages)).left}
         due={due}
         onMove={setShowing}
+        fullPay={hasPayDetails ? fullPay : null}
+        onFullPay={setFullPay}
       />
       {view === 'charts' && (
         <Charts
@@ -100,7 +108,7 @@ export function BudgetView({ store, budget }: { store: Store; budget: Budget }) 
         />
       )}
       {view === 'items' &&
-        SECTIONS.map(({ id }) => (
+        SECTIONS.map((id) => (
           <ItemList
             key={id}
             section={id}
@@ -113,6 +121,11 @@ export function BudgetView({ store, budget }: { store: Store; budget: Budget }) 
             today={today}
             full={budget.items.length >= MAX_ITEMS}
             onAdd={() => setEditing(id)}
+            extra={
+              id === 'income'
+                ? { label: 'Add full paycheck', onClick: () => setEditing('paycheck') }
+                : undefined
+            }
             onEdit={setEditing}
             onPause={(item) => store.setPaused(budget.id, item.id, !item.paused)}
             onDelete={(item) => store.deleteItem(budget.id, item)}
@@ -124,7 +137,7 @@ export function BudgetView({ store, budget }: { store: Store; budget: Budget }) 
       <Modal
         open={editing !== null}
         onClose={close}
-        title={`${isNew ? 'Add' : 'Edit'} ${SECTIONS.find((s) => s.id === section)?.one ?? ''}`}
+        title={`${isNew ? 'Add' : 'Edit'} ${TITLES.find((s) => s.id === section)?.one ?? ''}`}
         titleId="item-dialog-title"
       >
         {editing !== null && (

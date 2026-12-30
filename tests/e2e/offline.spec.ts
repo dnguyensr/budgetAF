@@ -24,7 +24,7 @@ test('works offline after the first visit', async ({ page, context, browserName 
   await context.setOffline(true);
   await page.reload();
   await expectTotals(page, '$4,333', '$2,344', '$1,990');
-  await addItem(page, 'an expense', { name: 'Phone', amount: '50' });
+  await addItem(page, 'expense', { name: 'Phone', amount: '50' });
   await expectTotals(page, '$4,333', '$2,394', '$1,940');
   await context.setOffline(false);
 });

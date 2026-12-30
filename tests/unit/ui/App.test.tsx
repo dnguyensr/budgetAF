@@ -84,7 +84,7 @@ describe('snapshot', () => {
 describe('items', () => {
   it('adds an expense in a new category', () => {
     show([budgetOf([])]);
-    click('Add an expense');
+    click('Add expense');
     choose('Category', 'new');
     type('New category name', 'Pets');
     type('Name (optional)', 'Vet plan');
@@ -116,7 +116,7 @@ describe('items', () => {
 
   it('explains mistakes and puts the cursor on the first one', () => {
     show([budgetOf([])]);
-    click('Add an expense');
+    click('Add expense');
     click('Add');
     const category = screen.getByLabelText('Category');
     expect(document.activeElement).toBe(category);
@@ -127,7 +127,7 @@ describe('items', () => {
 
   it('needs only a category and an amount, and suggests the rest', () => {
     show([budgetOf([])]);
-    click('Add an expense');
+    click('Add expense');
     const often = screen.getByLabelText('How often') as HTMLSelectElement;
     const name = screen.getByLabelText('Name (optional)') as HTMLInputElement;
     expect(name.placeholder).toBe('');
@@ -146,7 +146,7 @@ describe('items', () => {
   it('never changes how often once you have set it', () => {
     show([budgetOf([rent()])]);
     const often = () => (screen.getByLabelText('How often') as HTMLSelectElement).value;
-    click('Add an expense');
+    click('Add expense');
     choose('How often', 'month3');
     choose('Category', 'groceries');
     expect(often()).toBe('month3');
@@ -472,35 +472,45 @@ describe('paycheck details', () => {
     expect(screen.getByText(/You save 18% .*\(13% without the employer match\)/)).toBeTruthy();
   });
 
-  it('takes a full pay stub', () => {
+  it('takes a full paycheck, and switches to take-home pay and back', () => {
     show([budgetOf([])]);
-    click('Add income');
+    click('Add full paycheck');
     choose('How often', 'month1');
-    type('Take-home amount ($)', '3000');
-    click('Enter a full pay stub instead');
     type('Gross pay ($)', '4000');
-    type('Amount of Medicare ($)', 'x');
+    type('Medicare', 'x');
     click('Add');
-    expect(document.activeElement).toBe(screen.getByLabelText('Amount of Medicare ($)'));
+    expect(document.activeElement).toBe(screen.getByLabelText('Medicare'));
     expect(screen.getByTestId('take-home').textContent).toBe('…');
-    click('Remove Medicare');
-    type('Amount of Federal income tax ($)', '600');
-    type('Amount of Health insurance ($)', '100');
-    click('Add a deduction');
-    type('Name of deduction 6', 'Union dues');
-    type('Amount of Union dues ($)', '50');
-    choose('Type of Union dues', 'other-post');
+    expect(screen.getByTestId('pay-tax').textContent).toBe('…');
+    type('Medicare', '');
+    type('Federal income tax', '600');
+    type('Health insurance', '100');
+    click('Add an after-tax deduction');
+    type('Name of line 16', 'Parking');
+    type('Amount of Parking ($)', '50');
+    choose('Type of Parking', 'retirement-post');
+    click('Add a tax');
+    type('Name of line 17', 'City');
+    type('Amount of City ($)', '9');
+    expect(screen.getByTestId('pay-tax').textContent).toBe('−$609.00 15%');
+    click('Remove City');
     expect(screen.getByTestId('take-home').textContent).toBe('$3,250.00');
-    click('Enter take-home pay instead');
-    expect(screen.getByText(/drops the pay stub/)).toBeTruthy();
-    click('Enter a full pay stub instead');
+    click('Enter only take-home pay instead');
+    expect(document.activeElement).toBe(screen.getByLabelText('Take-home amount ($)'));
+    expect(screen.getByText(/drops the full paycheck/)).toBeTruthy();
+    click('Enter the full paycheck instead');
+    expect(document.activeElement).toBe(screen.getByLabelText('Gross pay ($)'));
     click('Add');
-    expect([total('income'), total('taxes'), total('spending'), total('left')]).toEqual([
+    expect([total('income'), total('taxes'), total('spending'), total('saved')]).toEqual([
       '$4,000',
       '$600',
-      '$150',
-      '$3,250',
+      '$100',
+      '$50',
     ]);
+    expect(total('left')).toBe('$3,250');
+    click('Edit Paycheck');
+    expect((screen.getByLabelText('Federal income tax') as HTMLInputElement).value).toBe('600.00');
+    expect((screen.getByLabelText('Name of line 16') as HTMLInputElement).value).toBe('Parking');
   });
 });
 
@@ -676,13 +686,37 @@ it('changes an amount from a date', () => {
   expect(total('spending')).toBe('$2,000');
 });
 
+it('can count take-home pay only, in the totals and the charts', () => {
+  const paycheck = {
+    deductions: [
+      { name: 'Federal income tax', type: 'tax' as const, amount: 50000 },
+      { name: 'Health insurance', type: 'insurance-pre' as const, amount: 10000 },
+    ],
+    match: 10000,
+  };
+  show([budgetOf([{ ...pay, paycheck }, rent(), rent({ id: 's', categoryId: 'savings' })])]);
+  fireEvent.click(screen.getByLabelText('Charts'));
+  const include = 'Include paycheck deductions and employer match';
+  expect(screen.getByRole('row', { name: /Take-home pay Reaches you \$4,333/ })).toBeTruthy();
+  expect(button(/Show Taxes/)).toBeTruthy();
+  const left = total('left');
+  fireEvent.click(screen.getByLabelText(include));
+  expect([total('income'), total('left')]).toEqual(['$4,333', left]);
+  expect(screen.queryByTestId('total-taxes')).toBeNull();
+  expect(screen.getByText(/of your take-home pay/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Show (Taxes|Insurance|Investments)/ })).toBeNull();
+  expect(screen.queryByRole('row', { name: /Take-home pay/ })).toBeNull();
+  fireEvent.click(screen.getByLabelText(include));
+  expect(button(/Show Insurance/)).toBeTruthy();
+});
+
 describe('payment plans', () => {
   const payments = () =>
     [1, 2, 3, 4].map((n) => screen.queryByTestId(`payment-${n}`)?.textContent ?? null);
 
   it('insurance starts as a 6-month policy in 4 payments', () => {
     show([budgetOf([])]);
-    click('Add an expense');
+    click('Add expense');
     choose('Category', 'insurance');
     expect(payments()).toEqual(['…', '…', '…', '…']);
     type('Price for the whole term ($)', '500.01');
@@ -701,7 +735,7 @@ describe('payment plans', () => {
 
   it('takes amounts of your own, which must add up', () => {
     show([budgetOf([])]);
-    click('Add an expense');
+    click('Add expense');
     choose('Category', 'insurance');
     type('Price for the whole term ($)', '600');
     choose('The price covers', '12');

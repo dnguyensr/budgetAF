@@ -35,7 +35,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Start over…' }).click();
     expect(await seriousViolations(page)).toEqual([]);
     await page.getByRole('button', { name: 'Close' }).click();
-    await page.getByRole('button', { name: 'Add an expense' }).click();
+    await page.getByRole('button', { name: 'Add expense' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
     expect(await seriousViolations(page)).toEqual([]);
   });
@@ -56,7 +56,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Delete budget' }).click();
     expect(await seriousViolations(page)).toEqual([]);
     await page.getByRole('button', { name: 'Keep it' }).click();
-    await page.getByRole('button', { name: 'Add an expense' }).click();
+    await page.getByRole('button', { name: 'Add expense' }).click();
     await page.getByLabel('Category').selectOption('Insurance');
     await page.getByLabel('Fee per installment, if any ($)').fill('5');
     await page.getByLabel('Paid in').selectOption('Amounts I choose');
@@ -78,12 +78,14 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await seriousViolations(page)).toEqual([]);
   });
 
-  test(`accessibility (axe): pay stub, ${colorScheme} theme`, async ({ page }) => {
+  test(`accessibility (axe): full paycheck, ${colorScheme} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await fillBudget(page);
     await page.getByRole('button', { name: 'Edit Pay' }).click();
-    await page.getByText('Paycheck details (optional)').click();
-    await page.getByRole('button', { name: 'Enter a full pay stub instead' }).click();
+    await page.getByText('Retirement and employer match (optional)').click();
+    expect(await seriousViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Enter the full paycheck instead' }).click();
+    await page.getByRole('button', { name: 'Add an after-tax deduction' }).click();
     expect(await seriousViolations(page)).toEqual([]);
   });
 }
@@ -101,10 +103,14 @@ test('no horizontal page scrolling at phone width', async ({ page }) => {
       all.filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent),
     );
   expect(spilling).toEqual([]);
-  await addItem(page, 'an expense', { name: 'W'.repeat(60), amount: '99,999,999.99' });
+  await addItem(page, 'expense', { name: 'W'.repeat(60), amount: '99,999,999.99' });
   expect(await overflow()).toBeLessThanOrEqual(0);
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Add full paycheck' }).click();
+  await page.getByRole('button', { name: 'Add a before-tax deduction' }).click();
+  expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Edit Rent' }).click();
   await page.getByLabel('How often').selectOption('Twice a month');
-  const dialog = page.getByRole('dialog');
   expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);
 });

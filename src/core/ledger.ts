@@ -5,7 +5,7 @@
  * several: gross pay in, then taxes, retirement and the rest out.
  */
 import { findCategory, sectionOf, type Category, type Section } from './categories';
-import type { DeductionType, Item } from './types';
+import type { Deduction, DeductionType, Item } from './types';
 
 export type Group = Section | 'taxes';
 
@@ -32,10 +32,16 @@ type Target = Pick<Line, 'group' | 'categoryId' | 'categoryName'>;
 
 // IDs with a colon can't belong to a saved category.
 const TAXES: Target = { group: 'taxes', categoryId: 'pay:taxes', categoryName: 'Taxes' };
+/** Joins insurance paid from take-home pay. */
+const INSURANCE: Target = {
+  group: 'spending',
+  categoryId: 'insurance',
+  categoryName: 'Insurance',
+};
 const FROM_PAY: Target = {
   group: 'spending',
   categoryId: 'pay:deductions',
-  categoryName: 'From paycheck',
+  categoryName: 'Other deductions',
 };
 const MATCH: Target = { group: 'income', categoryId: 'pay:match', categoryName: 'Employer match' };
 const INVESTMENTS: Target = {
@@ -50,9 +56,17 @@ const DEDUCTION_TARGET: Record<DeductionType, Target> = {
   'retirement-pre': INVESTMENTS,
   'retirement-post': INVESTMENTS,
   hsa: SAVINGS,
+  'insurance-pre': INSURANCE,
+  'insurance-post': INSURANCE,
   'other-pre': FROM_PAY,
   'other-post': FROM_PAY,
 };
+
+function targetOf({ type, name }: Deduction): Target {
+  // Paychecks saved before insurance had its own type.
+  if (type.startsWith('other') && /\binsurance$/i.test(name)) return INSURANCE;
+  return DEDUCTION_TARGET[type];
+}
 
 export function ledger(
   items: readonly Item[],
@@ -75,11 +89,26 @@ export function ledger(
     };
     const deducted = deductions.reduce((sum, d) => sum + d.amount, 0) * times;
     add(target, item.name, amount + deducted);
-    for (const d of deductions) add(DEDUCTION_TARGET[d.type], d.name, d.amount * times, true);
+    for (const d of deductions) add(targetOf(d), d.name, d.amount * times, true);
     add(MATCH, item.name, match * times, true);
     add(INVESTMENTS, 'Employer match', match * times, true);
   }
   return lines;
+}
+
+/** The same money seen from the bank account: pay counts as what arrives, and nothing before it. */
+export function takeHomeOnly(lines: readonly Line[]): Line[] {
+  const taken = new Map<string, number>();
+  for (const { itemId, group, amount, beforePay } of lines) {
+    if (!beforePay) continue;
+    // A match is both added and taken out, so it cancels itself.
+    taken.set(itemId, (taken.get(itemId) ?? 0) + (group === 'income' ? -amount : amount));
+  }
+  return lines
+    .filter((l) => !l.beforePay)
+    .map((l) =>
+      l.group === 'income' ? { ...l, amount: l.amount - (taken.get(l.itemId) ?? 0) } : l,
+    );
 }
 
 export interface Totals {

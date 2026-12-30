@@ -22,6 +22,8 @@ interface Props {
   /** No room for more items. */
   full: boolean;
   onAdd: () => void;
+  /** Another way to add to this list. */
+  extra?: { label: string; onClick: () => void } | undefined;
   onEdit: (item: Item) => void;
   onPause: (item: Item) => void;
   onDelete: (item: Item) => void;
@@ -41,11 +43,12 @@ const TEXT: Record<Section, { title: string; add: string; empty: string }> = {
   income: {
     title: 'Income',
     add: 'Add income',
-    empty: 'Add your take-home pay: what reaches your account after taxes.',
+    empty:
+      'Add your take-home pay: what reaches your account after taxes. Or add a full paycheck to also see taxes, deductions and retirement.',
   },
   spending: {
-    title: 'Spending',
-    add: 'Add an expense',
+    title: 'Expenses',
+    add: 'Add expense',
     empty: 'Add rent, groceries, subscriptions, or anything else you pay for.',
   },
   saved: {
@@ -66,7 +69,7 @@ function describePaycheck({ deductions, match }: Paycheck): string {
 
 /** One section of the budget, grouped by category, with each group's total. */
 export function ItemList(props: Props) {
-  const { section, items, customCategories, amount, per, full, onAdd } = props;
+  const { section, items, customCategories, amount, per, full, onAdd, extra } = props;
   const { title, add, empty } = TEXT[section];
 
   const groups = new Map<string, { category: Category; items: Item[] }>();
@@ -84,9 +87,16 @@ export function ItemList(props: Props) {
     <section class="panel" aria-label={title}>
       <div class="panel-head">
         <h3>{title}</h3>
-        <button type="button" class="btn btn-small btn-primary" disabled={full} onClick={onAdd}>
-          {add}
-        </button>
+        <div class="button-row">
+          {extra && (
+            <button type="button" class="btn btn-small" disabled={full} onClick={extra.onClick}>
+              {extra.label}
+            </button>
+          )}
+          <button type="button" class="btn btn-small btn-primary" disabled={full} onClick={onAdd}>
+            {add}
+          </button>
+        </div>
       </div>
       {items.length === 0 && <p class="hint">{empty}</p>}
       {sorted.map(({ category, items: rows, total }) => (

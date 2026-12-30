@@ -71,80 +71,180 @@ export interface FlowNode {
   amount: number;
   /** Center of the node, for its label. */
   y: number;
-  /** Thickness of its band. */
+}
+
+/** Bars money passes through on its way from the sources to where it goes. */
+export interface FlowBar {
+  amount: number;
+  /** Top edge. */
+  y: number;
   size: number;
-  /** Where its band meets the middle bar. */
-  hubY: number;
+}
+
+export interface FlowBand {
+  /** The source or target it belongs to. Null for what goes on as take-home pay. */
+  node: FlowNode | null;
+  /**
+   * 'in': source to the income bar. 'out': income bar to a target. 'net': income bar to the
+   * take-home bar. 'after': take-home bar to a target.
+   */
+  stage: 'in' | 'out' | 'net' | 'after';
+  amount: number;
+  /** Centers of its two ends. */
+  from: number;
+  to: number;
+  size: number;
 }
 
 export interface Flow {
   sources: FlowNode[];
   targets: FlowNode[];
-  /** What flows through the middle: income, plus any shortfall. */
-  amount: number;
+  bands: FlowBand[];
+  /** All income, plus any shortfall. */
+  income: FlowBar;
+  /** Only when something is taken out before payday. Its amount leaves out any shortfall. */
+  takeHome: FlowBar | null;
   height: number;
-  hub: { y: number; size: number };
 }
 
-/** Thickness of the middle bar. */
+/** Thickness of the income bar. */
 const HUB = 240;
-/** Every node gets room for a two-line label. */
-const ROW = 46;
+/** Every node gets room for a three-line label. */
+const ROW = 54;
 const GAP = 6;
+/** Room under the bars for the take-home label. */
+const LABEL = 48;
 /** More spending categories than this are drawn as one band. */
 const MAX_SPENDING = 9;
 /** Less than half a cent is only rounding error. */
 const NOTHING = 0.5;
 
-type Unplaced = Pick<FlowNode, 'id' | 'name' | 'group' | 'amount'>;
+interface Unplaced extends Pick<FlowNode, 'id' | 'name' | 'group' | 'amount'> {
+  /** The part taken out before payday. */
+  before: number;
+}
 
-function groupSmall(spending: Part[]): Unplaced[] {
+const sum = (nodes: readonly { amount: number }[]) => nodes.reduce((t, n) => t + n.amount, 0);
+
+function groupSmall(spending: Unplaced[]): Unplaced[] {
   if (spending.length <= MAX_SPENDING) return spending;
   const small = spending.slice(MAX_SPENDING - 1);
-  const amount = small.reduce((sum, p) => sum + p.amount, 0);
-  const name = `${small.length} smaller ones`;
   return [
     ...spending.slice(0, MAX_SPENDING - 1),
-    { id: 'smaller', name, group: 'spending', amount },
+    {
+      id: 'smaller',
+      name: `${small.length} smaller ones`,
+      group: 'spending',
+      amount: sum(small),
+      before: small.reduce((t, n) => t + n.before, 0),
+    },
   ];
 }
 
 /** Income on the left, where it goes on the right. Null when there is nothing to draw. */
 export function flow(lines: readonly Line[]): Flow | null {
-  const parts = byCategory(lines);
+  const before = new Map(byCategory(lines.filter((l) => l.beforePay)).map((p) => [p.id, p.amount]));
+  const parts = byCategory(lines).map((p) => ({ ...p, before: before.get(p.id) ?? 0 }));
   const of = (group: Group) => parts.filter((p) => p.group === group);
-  const { left } = totals(lines);
+  const { left, beforePay } = totals(lines);
+  const short = left < -NOTHING ? -left : 0;
 
   const sources: Unplaced[] = of('income');
-  if (left < -NOTHING)
-    sources.push({ id: 'short', name: 'Short by', group: 'short', amount: -left });
-  const targets: Unplaced[] = [...of('taxes'), ...groupSmall(of('spending')), ...of('saved')];
-  if (left > NOTHING) targets.push({ id: 'left', name: 'Left over', group: 'left', amount: left });
-  const amount = sources.reduce((sum, s) => sum + s.amount, 0);
+  if (short)
+    sources.push({ id: 'short', name: 'Short by', group: 'short', amount: short, before: 0 });
+  const kept = [...groupSmall(of('spending')), ...of('saved')];
+  const targets: Unplaced[] = [
+    ...of('taxes'),
+    // What leaves before payday goes on top, so its bands don't cross the take-home bar.
+    ...kept.filter((t) => t.before > 0),
+    ...kept.filter((t) => t.before === 0),
+  ];
+  if (left > NOTHING) {
+    targets.push({ id: 'left', name: 'Left over', group: 'left', amount: left, before: 0 });
+  }
+  const amount = sum(sources);
   if (amount === 0) return null;
 
   const scale = HUB / amount;
   const room = (node: Unplaced) => Math.max(node.amount * scale, ROW) + GAP;
-  const tall = (nodes: Unplaced[]) => nodes.reduce((sum, n) => sum + room(n), 0);
+  const tall = (nodes: Unplaced[]) => nodes.reduce((total, n) => total + room(n), 0);
   const height = Math.max(HUB, tall(sources), tall(targets));
-  const hubTop = (height - HUB) / 2;
-  const place = (nodes: Unplaced[]): FlowNode[] => {
+  const place = (nodes: Unplaced[]) => {
     let top = (height - tall(nodes)) / 2;
-    let hubY = hubTop;
-    return nodes.map((node) => {
-      const size = node.amount * scale;
-      const placed = { ...node, size, y: top + room(node) / 2, hubY: hubY + size / 2 };
-      top += room(node);
-      hubY += size;
-      return placed;
+    return nodes.map(({ before, ...node }) => {
+      const y = top + room({ before, ...node }) / 2;
+      top += room({ before, ...node });
+      return { node: { ...node, y }, before };
     });
   };
+  const placedSources = place(sources);
+  const placedTargets = place(targets);
+
+  const income: FlowBar = { amount, y: (height - HUB) / 2, size: HUB };
+  let takeHome: FlowBar | null = null;
+  const bands: FlowBand[] = [];
+
+  let at = income.y;
+  for (const { node } of placedSources) {
+    const size = node.amount * scale;
+    bands.push({ node, stage: 'in', amount: node.amount, from: node.y, to: at + size / 2, size });
+    at += size;
+  }
+
+  // Each target's band from the income bar comes first, then the one from take-home pay below it.
+  at = income.y;
+  if (beforePay > 0) {
+    for (const { node, before } of placedTargets) {
+      if (before === 0) continue;
+      const size = before * scale;
+      const to = node.y - (node.amount * scale) / 2 + size / 2;
+      bands.push({ node, stage: 'out', amount: before, from: at + size / 2, to, size });
+      at += size;
+    }
+    const size = income.y + HUB - at;
+    const after = placedTargets.filter(({ node, before }) => node.amount - before > NOTHING);
+    const middle = ((after[0]?.node.y ?? height / 2) + (after.at(-1)?.node.y ?? height / 2)) / 2;
+    // Level with what it pays for, but never above the bands that pass over it.
+    const y = Math.max(at, Math.min(middle - size / 2, height - size));
+    takeHome = { amount: amount - short - beforePay, y, size };
+    const net = takeHome.size / scale;
+    bands.push({
+      node: null,
+      stage: 'net',
+      amount: net,
+      from: at + size / 2,
+      to: y + size / 2,
+      size,
+    });
+    at = y;
+  }
+  for (const { node, before } of placedTargets) {
+    const rest = node.amount - before;
+    if (rest <= 0) continue;
+    const size = rest * scale;
+    const to = node.y + (node.amount * scale) / 2 - size / 2;
+    bands.push({
+      node,
+      stage: takeHome ? 'after' : 'out',
+      amount: rest,
+      from: at + size / 2,
+      to,
+      size,
+    });
+    at += size;
+  }
+  const lowest = Math.max(
+    income.y + income.size,
+    takeHome ? takeHome.y + takeHome.size : 0,
+    (height + tall(sources)) / 2,
+  );
   return {
-    sources: place(sources),
-    targets: place(targets),
-    amount,
-    height,
-    hub: { y: hubTop, size: HUB },
+    sources: placedSources.map((p) => p.node),
+    targets: placedTargets.map((p) => p.node),
+    bands,
+    income,
+    takeHome,
+    height: takeHome ? Math.max(height, lowest + LABEL) : height,
   };
 }
 

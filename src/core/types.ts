@@ -79,7 +79,14 @@ export type Kind = 'income' | 'expense';
  * records: a pay stub's tax amounts already reflect the difference, so totals ignore it.
  */
 export type DeductionType =
-  'tax' | 'retirement-pre' | 'retirement-post' | 'hsa' | 'other-pre' | 'other-post';
+  | 'tax'
+  | 'retirement-pre'
+  | 'retirement-post'
+  | 'hsa'
+  | 'insurance-pre'
+  | 'insurance-post'
+  | 'other-pre'
+  | 'other-post';
 
 export interface Deduction {
   name: string;

@@ -36,7 +36,7 @@ describe('round trip', () => {
   });
 });
 
-it.each(['paycheck', 'plan'])('opens a file with newer features: %s', (name) => {
+it.each(['paycheck', 'plan', 'insurance'])('opens a file with newer features: %s', (name) => {
   const text = readFileSync(join(__dirname, `../../fixtures/file-v1-${name}.json`), 'utf8');
   expect(checkText(text)).toEqual({ state: JSON.parse(text) as SavedState });
 });
