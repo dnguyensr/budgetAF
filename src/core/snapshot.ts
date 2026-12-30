@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** The two readings of a budget: what it averages out to, and what is actually due. */
 import { amountOn, occurrences, scheduleStart } from './occurrences';
+import { termFees, termStart } from './pay-plan';
 import type { DateRange, IsoDate, Item, Schedule } from './types';
 
 export type Period = 'week' | 'month' | 'year';
@@ -16,6 +17,8 @@ function timesPerYear(schedule: Schedule): number {
       return PER_YEAR[schedule.unit] / schedule.interval;
     case 'semiMonthly':
       return 24;
+    case 'payPlan':
+      return 12 / schedule.termMonths;
   }
 }
 
@@ -31,7 +34,13 @@ function nearestDate(whole: DateRange, today: IsoDate): IsoDate {
 export function itemStatus(item: Item, whole: DateRange, today: IsoDate): ItemStatus {
   if (item.paused) return 'paused';
   if (item.schedule.type === 'once') return 'once';
-  if (item.end !== undefined && item.end < nearestDate(whole, today)) return 'ended';
+  const { schedule } = item;
+  const nearest = nearestDate(whole, today);
+  if (item.end !== undefined && item.end < nearest) return 'ended';
+  // One that doesn't renew still covers its whole term after the last payment.
+  if (schedule.type === 'payPlan' && !schedule.renews) {
+    if (termStart(schedule, 1) <= nearest) return 'ended';
+  }
   return scheduleStart(item.schedule) > whole.to ? 'later' : 'active';
 }
 
@@ -55,7 +64,8 @@ export function averagePer(period: Period, item: Item, whole: DateRange, today: 
   const start = scheduleStart(item.schedule);
   const nearest = nearestDate(whole, today);
   const asOf = start > nearest ? start : nearest;
-  return amountOn(item.schedule, asOf) * ratePer(period, item, whole, today);
+  const fees = item.schedule.type === 'payPlan' ? termFees(item.schedule) : 0;
+  return (amountOn(item.schedule, asOf) + fees) * ratePer(period, item, whole, today);
 }
 
 /** What an item comes to on its real dates in the range, in cents. */

@@ -42,7 +42,35 @@ export interface SemiMonthlySchedule {
   changes?: AmountChange[];
 }
 
-export type Schedule = OnceSchedule | EverySchedule | SemiMonthlySchedule;
+export interface PlanPayment {
+  /** Months after the term starts; -1 is the month before. */
+  months: number;
+  /** Day of the month, if it isn't the start date's. */
+  day?: number;
+  /** Size relative to the other payments: 1 and 1 is half each. */
+  share: number;
+}
+
+/** A price for a whole term, paid in one or more parts, such as a 6-month car insurance policy. */
+export interface PayPlanSchedule {
+  type: 'payPlan';
+  termMonths: number;
+  /** First day of the first term. */
+  start: IsoDate;
+  /** For the whole term, without fees. */
+  amount: Cents;
+  /** Oldest first. */
+  payments: PlanPayment[];
+  /** Added to each payment. */
+  fee: Cents;
+  feeOnFirst: boolean;
+  /** Repeats term after term. */
+  renews: boolean;
+  /** A new price applies from the first term that starts on or after its date. */
+  changes?: AmountChange[];
+}
+
+export type Schedule = OnceSchedule | EverySchedule | SemiMonthlySchedule | PayPlanSchedule;
 
 export type Kind = 'income' | 'expense';
 

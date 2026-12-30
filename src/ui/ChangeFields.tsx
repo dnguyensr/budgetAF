@@ -22,6 +22,7 @@ export function ChangeFields({ draft, errors, open, onOpen, onChange }: Props) {
       <div class="form">
         <p class="hint">
           For a raise, a rent increase or a new price.
+          {draft.frequency === 'payPlan' && ' It applies from the next term that starts.'}
           {draft.kind === 'income' && ' Enter take-home pay; paycheck details stay the same.'}
         </p>
         {changes.map((row, i) => {

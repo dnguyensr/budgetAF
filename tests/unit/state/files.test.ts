@@ -36,8 +36,8 @@ describe('round trip', () => {
   });
 });
 
-it('opens a file with savings and paycheck details', () => {
-  const text = readFileSync(join(__dirname, '../../fixtures/file-v1-paycheck.json'), 'utf8');
+it.each(['paycheck', 'plan'])('opens a file with newer features: %s', (name) => {
+  const text = readFileSync(join(__dirname, `../../fixtures/file-v1-${name}.json`), 'utf8');
   expect(checkText(text)).toEqual({ state: JSON.parse(text) as SavedState });
 });
 

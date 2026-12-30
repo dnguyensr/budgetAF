@@ -243,6 +243,11 @@ describe('several budgets', () => {
     expect(screen.getByRole('heading', { name: 'House (copy)' })).toBeTruthy();
     expect(total('spending')).toBe('$1,800');
     click('Delete budget');
+    click('Keep it');
+    expect(screen.getByRole('heading', { name: 'House (copy)' })).toBeTruthy();
+    click('Delete budget');
+    expect(screen.getByText(/removes the budget and its one item/)).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
     expect(screen.queryByRole('heading', { name: 'House (copy)' })).toBeNull();
   });
 
@@ -669,4 +674,60 @@ it('changes an amount from a date', () => {
   fireEvent.click(screen.getByLabelText('Actually due'));
   click('Later');
   expect(total('spending')).toBe('$2,000');
+});
+
+describe('payment plans', () => {
+  const payments = () =>
+    [1, 2, 3, 4].map((n) => screen.queryByTestId(`payment-${n}`)?.textContent ?? null);
+
+  it('insurance starts as a 6-month policy in 4 payments', () => {
+    show([budgetOf([])]);
+    click('Add an expense');
+    choose('Category', 'insurance');
+    expect(payments()).toEqual(['…', '…', '…', '…']);
+    type('Price for the whole term ($)', '500.01');
+    expect(payments()).toEqual(['$125.01', '$125.00', '$125.00', '$125.00']);
+    type('Fee per installment, if any ($)', '5');
+    expect(payments()).toEqual(['$125.01', '$130.00', '$130.00', '$130.00']);
+    fireEvent.click(screen.getByLabelText('The first payment has the fee too'));
+    expect(screen.getByTestId('term-total').textContent).toBe('$520.01');
+    fireEvent.click(screen.getByLabelText('Renews automatically'));
+    click('Add');
+    expect(
+      screen.getByText('$500.01 for 6 months, in 4 payments, plus $20.00 in fees'),
+    ).toBeTruthy();
+    expect(total('spending')).toBe('$87');
+  });
+
+  it('takes amounts of your own, which must add up', () => {
+    show([budgetOf([])]);
+    click('Add an expense');
+    choose('Category', 'insurance');
+    type('Price for the whole term ($)', '600');
+    choose('The price covers', '12');
+    choose('Paid in', 'custom');
+    click('Remove payment 4');
+    click('Add');
+    expect(screen.getByText(/The payments add up to \$450.00, not \$600.00/)).toBeTruthy();
+    click('Add a payment');
+    click('Add');
+    expect(document.activeElement).toBe(screen.getByLabelText('Date of payment 4'));
+    type('Date of payment 4', '2027-06-08');
+    type('Amount of payment 4 ($)', '150');
+    click('Add');
+    expect(screen.getByText('$600.00 every 12 months, in 4 payments')).toBeTruthy();
+    expect(total('spending')).toBe('$50');
+  });
+
+  it('is only offered for expenses', () => {
+    show([budgetOf([])]);
+    click('Add income');
+    expect(screen.queryByRole('option', { name: 'Payment plan…' })).toBeNull();
+  });
+});
+
+it('deleting an empty budget asks too', () => {
+  show([budgetOf([])]);
+  click('Delete budget');
+  expect(screen.getByText(/This removes the budget\. You can undo it/)).toBeTruthy();
 });

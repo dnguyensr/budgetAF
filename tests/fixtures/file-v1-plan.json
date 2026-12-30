@@ -1,0 +1,60 @@
+{
+  "app": "budgetaf",
+  "version": 1,
+  "budgets": [
+    {
+      "id": "b1",
+      "name": "Home",
+      "scope": {
+        "length": "multiYear",
+        "years": 2,
+        "start": "2027-01-01",
+        "include": "future"
+      },
+      "items": [
+        {
+          "id": "i1",
+          "name": "Car insurance",
+          "kind": "expense",
+          "categoryId": "insurance",
+          "schedule": {
+            "type": "payPlan",
+            "termMonths": 6,
+            "start": "2027-01-15",
+            "amount": 60000,
+            "payments": [
+              {
+                "months": -1,
+                "day": 20,
+                "share": 1
+              },
+              {
+                "months": 1,
+                "share": 1
+              },
+              {
+                "months": 2,
+                "share": 1
+              },
+              {
+                "months": 3,
+                "share": 1
+              }
+            ],
+            "fee": 500,
+            "feeOnFirst": false,
+            "renews": true,
+            "changes": [
+              {
+                "from": "2027-07-15",
+                "amount": 64000
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "activeBudgetId": "b1",
+  "categories": []
+}
