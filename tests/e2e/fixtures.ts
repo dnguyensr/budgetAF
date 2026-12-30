@@ -22,13 +22,14 @@ export async function startBudget(page: Page) {
 /** Adds an item through the form. `often` is the visible choice, such as "Every 2 weeks". */
 export async function addItem(
   page: Page,
-  kind: 'income' | 'an expense',
+  kind: 'income' | 'an expense' | 'savings',
   item: { name: string; amount: string; often?: string; category?: string },
 ) {
   await page.getByRole('button', { name: `Add ${kind}`, exact: true }).click();
   const form = page.getByRole('dialog');
-  if (kind === 'an expense') {
-    await form.getByLabel('Category').selectOption(item.category ?? 'Housing');
+  if (kind !== 'income') {
+    const usual = kind === 'savings' ? 'Savings' : 'Housing';
+    await form.getByLabel('Category').selectOption(item.category ?? usual);
   }
   await form.getByLabel('Name (optional)').fill(item.name);
   await form.getByLabel(/mount \(\$\)/).fill(item.amount);
@@ -49,9 +50,9 @@ export async function fillBudget(page: Page) {
   });
 }
 
-export async function expectTotals(page: Page, income: string, expenses: string, left: string) {
+export async function expectTotals(page: Page, income: string, spending: string, left: string) {
   await expect(page.getByTestId('total-income')).toHaveText(income);
-  await expect(page.getByTestId('total-expenses')).toHaveText(expenses);
+  await expect(page.getByTestId('total-spending')).toHaveText(spending);
   await expect(page.getByTestId('total-left')).toHaveText(left);
 }
 

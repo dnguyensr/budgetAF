@@ -3,7 +3,7 @@
  * Spreadsheet files. Income is positive and expenses are negative, so adding up a column gives
  * what's left. Amounts are plain numbers, without "$", so spreadsheets can calculate with them.
  */
-import { findCategory, type Category } from './categories';
+import { findCategory, sectionOf, type Category, type Section } from './categories';
 import { describeSchedule } from './describe';
 import { amountOn, occurrences, scheduleStart } from './occurrences';
 import { averagePer, itemStatus, type ItemStatus } from './snapshot';
@@ -31,7 +31,7 @@ function dollars(item: Item, cents: number): number {
   return ((item.kind === 'income' ? 1 : -1) * Math.round(cents)) / 100 + 0;
 }
 
-const TYPE = { income: 'Income', expense: 'Expense' };
+const TYPE: Record<Section, string> = { income: 'Income', spending: 'Expense', saved: 'Savings' };
 const STATUS: Record<ItemStatus, string> = {
   active: '',
   paused: 'Paused',
@@ -49,9 +49,10 @@ export function summaryCsv(
 ): string {
   const rows = items.map((item): Cell[] => {
     const start = scheduleStart(item.schedule);
+    const category = findCategory(item.categoryId, item.kind, custom);
     return [
-      TYPE[item.kind],
-      findCategory(item.categoryId, item.kind, custom).name,
+      TYPE[sectionOf(category)],
+      category.name,
       item.name,
       dollars(item, amountOn(item.schedule, today > start ? today : start)),
       describeSchedule(item.schedule),
@@ -76,12 +77,9 @@ export function paymentsCsv(
   const rows = items
     .flatMap((item) => occurrences(item, range).map((o) => ({ item, ...o })))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-    .map(({ item, date, amount }): Cell[] => [
-      date,
-      TYPE[item.kind],
-      findCategory(item.categoryId, item.kind, custom).name,
-      item.name,
-      dollars(item, amount),
-    ]);
+    .map(({ item, date, amount }): Cell[] => {
+      const category = findCategory(item.categoryId, item.kind, custom);
+      return [date, TYPE[sectionOf(category)], category.name, item.name, dollars(item, amount)];
+    });
   return toCsv([['Date', 'Type', 'Category', 'Name', 'Amount'], ...rows]);
 }

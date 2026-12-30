@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Budget } from '../../../src/core/types';
 import { MAX_BUDGETS } from '../../../src/state/schema';
@@ -28,7 +28,7 @@ const type = (label: string | RegExp, value: string) =>
   fireEvent.input(screen.getByLabelText(label), { target: { value } });
 const choose = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const total = (name: 'income' | 'expenses' | 'left') =>
+const total = (name: 'income' | 'taxes' | 'spending' | 'saved' | 'left') =>
   screen.getByTestId(`total-${name}`).textContent;
 const pay = rent({
   id: 'pay',
@@ -59,15 +59,15 @@ describe('first visit', () => {
 describe('snapshot', () => {
   it('shows averages per month, week and year', () => {
     show([budgetOf([pay, rent()])]);
-    expect([total('income'), total('expenses'), total('left')]).toEqual([
+    expect([total('income'), total('spending'), total('left')]).toEqual([
       '$4,333',
       '$1,800',
       '$2,533',
     ]);
     fireEvent.click(screen.getByLabelText('Weekly'));
-    expect([total('income'), total('expenses'), total('left')]).toEqual(['$1,000', '$415', '$585']);
+    expect([total('income'), total('spending'), total('left')]).toEqual(['$1,000', '$415', '$585']);
     fireEvent.click(screen.getByLabelText('Annual'));
-    expect([total('income'), total('expenses'), total('left')]).toEqual([
+    expect([total('income'), total('spending'), total('left')]).toEqual([
       '$52,000',
       '$21,600',
       '$30,400',
@@ -162,7 +162,7 @@ describe('items', () => {
     expect((screen.getByLabelText('Amount ($)') as HTMLInputElement).value).toBe('1,800.00');
     type('Amount ($)', '1900');
     click('Save changes');
-    expect(total('expenses')).toBe('$1,900');
+    expect(total('spending')).toBe('$1,900');
   });
 
   it('closes without saving', () => {
@@ -170,17 +170,17 @@ describe('items', () => {
     click('Edit Rent');
     type('Amount ($)', '1900');
     click('Close');
-    expect(total('expenses')).toBe('$1,800');
+    expect(total('spending')).toBe('$1,800');
     expect(screen.queryByLabelText('Amount ($)')).toBeNull();
   });
 
   it('pauses and resumes', () => {
     show([budgetOf([rent()])]);
     click('Pause Rent');
-    expect(total('expenses')).toBe('$0');
+    expect(total('spending')).toBe('$0');
     expect(screen.getByText('Paused')).toBeTruthy();
     click('Resume Rent');
-    expect(total('expenses')).toBe('$1,800');
+    expect(total('spending')).toBe('$1,800');
   });
 
   it('deletes with undo, moving focus to it', () => {
@@ -208,7 +208,7 @@ describe('items', () => {
     expect(screen.getByText('One time, not in averages')).toBeTruthy();
     expect(screen.getByText('Ended')).toBeTruthy();
     expect(screen.getByText("Starts after this budget's dates")).toBeTruthy();
-    expect(total('expenses')).toBe('$0');
+    expect(total('spending')).toBe('$0');
   });
 
   it('puts the biggest category first', () => {
@@ -241,7 +241,7 @@ describe('several budgets', () => {
     click('Save name');
     click('Duplicate');
     expect(screen.getByRole('heading', { name: 'House (copy)' })).toBeTruthy();
-    expect(total('expenses')).toBe('$1,800');
+    expect(total('spending')).toBe('$1,800');
     click('Delete budget');
     expect(screen.queryByRole('heading', { name: 'House (copy)' })).toBeNull();
   });
@@ -429,5 +429,143 @@ describe('theme', () => {
     show();
     click(/^Theme: System/);
     expect(document.documentElement.dataset.theme).toBe('light');
+  });
+});
+
+describe('savings', () => {
+  it('counts as money kept, and an expense can be moved there', () => {
+    show([budgetOf([pay, rent()])]);
+    click('Add savings');
+    choose('Category', 'new-saved');
+    type('New category name', 'House fund');
+    type('Amount ($)', '500');
+    click('Add');
+    expect([total('spending'), total('saved'), total('left')]).toEqual([
+      '$1,800',
+      '$500',
+      '$2,033',
+    ]);
+    expect(screen.getByText(/You save 12% of your income/)).toBeTruthy();
+    click('Edit Rent');
+    choose('Category', 'investments');
+    click('Save changes');
+    expect([total('spending'), total('saved'), total('left')]).toEqual(['$0', '$2,300', '$2,033']);
+  });
+});
+
+describe('paycheck details', () => {
+  it('adds retirement and a match without changing what is left', () => {
+    show([budgetOf([pay, rent()])]);
+    click('Edit Pay');
+    type(/Goes to retirement/, '300');
+    type('Employer match ($)', '150');
+    click('Save changes');
+    expect(total('left')).toBe('$2,533');
+    expect(total('income')).toBe('$5,308');
+    expect(total('saved')).toBe('$975');
+    expect(screen.getByText(/\$300.00 taken out before payday and \$150.00 employer/)).toBeTruthy();
+    expect(screen.getByText(/You save 18% .*\(13% without the employer match\)/)).toBeTruthy();
+  });
+
+  it('takes a full pay stub', () => {
+    show([budgetOf([])]);
+    click('Add income');
+    choose('How often', 'month1');
+    type('Take-home amount ($)', '3000');
+    click('Enter a full pay stub instead');
+    type('Gross pay ($)', '4000');
+    type('Amount of Medicare ($)', 'x');
+    click('Add');
+    expect(document.activeElement).toBe(screen.getByLabelText('Amount of Medicare ($)'));
+    expect(screen.getByTestId('take-home').textContent).toBe('…');
+    click('Remove Medicare');
+    type('Amount of Federal income tax ($)', '600');
+    type('Amount of Health insurance ($)', '100');
+    click('Add a deduction');
+    type('Name of deduction 6', 'Union dues');
+    type('Amount of Union dues ($)', '50');
+    choose('Type of Union dues', 'other-post');
+    expect(screen.getByTestId('take-home').textContent).toBe('$3,250.00');
+    click('Enter take-home pay instead');
+    expect(screen.getByText(/drops the pay stub/)).toBeTruthy();
+    click('Enter a full pay stub instead');
+    click('Add');
+    expect([total('income'), total('taxes'), total('spending'), total('left')]).toEqual([
+      '$4,000',
+      '$600',
+      '$150',
+      '$3,250',
+    ]);
+  });
+});
+
+describe('charts', () => {
+  const small = (n: number) =>
+    rent({
+      id: `s${n}`,
+      name: `Small ${n}`,
+      schedule: { type: 'every', unit: 'month', interval: 1, start: '2026-11-01', amount: 100 },
+    });
+  const slice = (name: string) => {
+    const found = document.querySelector(`[data-slice="${name}"]`);
+    if (!found) throw new Error(`No slice ${name}`);
+    return found;
+  };
+
+  it('says so when there is nothing to draw, or no spending', () => {
+    const { store } = show([budgetOf([])]);
+    fireEvent.click(screen.getByLabelText('Charts'));
+    expect(screen.getByText(/Nothing to draw yet/)).toBeTruthy();
+    act(() => store.saveItem('home', pay));
+    expect(screen.queryByRole('region', { name: 'Pie chart' })).toBeNull();
+    expect(screen.getByRole('row', { name: /Left over Out \$4,333 100%/ })).toBeTruthy();
+  });
+
+  it('opens a category, edits an item there, and goes back', () => {
+    show([budgetOf([pay, rent(), small(1), small(2)])]);
+    fireEvent.click(screen.getByLabelText('Charts'));
+    click(/Show Housing/);
+    expect(document.activeElement).toBe(button('Back to all categories'));
+    fireEvent.click(slice('2 smaller ones'));
+    expect(document.activeElement).toBe(button(/Edit Small 1/));
+    fireEvent.click(slice('Rent'));
+    type('Amount ($)', '1000');
+    click('Save changes');
+    expect(button(/Edit Rent/).textContent).toContain('$1,000');
+    click('Back to all categories');
+    expect(document.activeElement).toBe(button(/Show Housing/));
+    fireEvent.click(slice('Housing'));
+    expect(button(/Edit Rent/)).toBeTruthy();
+  });
+
+  it('shows the numbers of the slice pointed at', () => {
+    show([budgetOf([rent(), rent({ id: 'f', categoryId: 'groceries' })])]);
+    fireEvent.click(screen.getByLabelText('Charts'));
+    const center = () => document.querySelector('.pie-center')?.textContent;
+    expect(center()).toBe('Per month$3,600');
+    for (const [on, off] of [
+      [() => fireEvent.mouseEnter(slice('Housing')), () => fireEvent.mouseLeave(slice('Housing'))],
+      [
+        () => fireEvent.mouseEnter(button(/Show Housing/)),
+        () => fireEvent.mouseLeave(button(/Show Housing/)),
+      ],
+      [() => fireEvent.focus(button(/Show Housing/)), () => fireEvent.blur(button(/Show Housing/))],
+    ] as const) {
+      on();
+      expect(center()).toBe('Housing$1,80050%');
+      off();
+      expect(center()).toBe('Per month$3,600');
+    }
+  });
+
+  it('opens a category from the flow chart, and shows a shortfall', () => {
+    show([budgetOf([rent()])]);
+    fireEvent.click(screen.getByLabelText('Charts'));
+    expect(screen.getByRole('row', { name: /Short by In \$1,800/ })).toBeTruthy();
+    const band = (name: string) => document.querySelector(`[data-band="${name}"]`) as Element;
+    fireEvent.click(band('Short by'));
+    expect(button(/Show Housing/)).toBeTruthy();
+    fireEvent.click(band('Housing'));
+    expect(button(/Edit Rent/)).toBeTruthy();
   });
 });

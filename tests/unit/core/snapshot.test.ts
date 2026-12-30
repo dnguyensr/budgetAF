@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { averagePer, dueIn, totals } from '../../../src/core/snapshot';
+import { averagePer, dueIn } from '../../../src/core/snapshot';
 import type { Item, Schedule } from '../../../src/core/types';
 
 const whole = { from: '2026-01-01', to: '2026-12-31' };
@@ -103,20 +103,5 @@ describe('dueIn', () => {
 
   it('is zero when the scope leaves nothing', () => {
     expect(dueIn(item(every('month', 1, 1000)), null)).toBe(0);
-  });
-});
-
-describe('totals', () => {
-  it('adds income and expenses separately, without rounding rows first', () => {
-    const items = [
-      item(every('month', 1, 10000), { kind: 'income' }),
-      item(every('month', 3, 100)),
-      item(every('month', 3, 100)),
-      item(every('month', 3, 100)),
-    ];
-    const result = totals(items, (i) => averagePer('month', i, whole, today));
-    expect(result.income).toBe(10000);
-    expect(result.expenses).toBeCloseTo(100);
-    expect(result.left).toBeCloseTo(9900);
   });
 });

@@ -11,7 +11,7 @@ import {
 
 test('from a first visit to all three snapshots', async ({ page }) => {
   await fillBudget(page);
-  await expectTotals(page, '$4,333', '$2,344', '$1,989');
+  await expectTotals(page, '$4,333', '$2,344', '$1,990');
   await page.getByText('Weekly', { exact: true }).click();
   await expectTotals(page, '$1,000', '$541', '$459');
   await page.getByText('Annual', { exact: true }).click();
@@ -26,9 +26,9 @@ test('edit, delete, undo, and everything survives a reload', async ({ page }) =>
   await page.getByRole('button', { name: 'Delete Groceries' }).click();
   await expectTotals(page, '$4,333', '$1,900', '$2,433');
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expectTotals(page, '$4,333', '$2,444', '$1,889');
+  await expectTotals(page, '$4,333', '$2,444', '$1,890');
   await page.reload();
-  await expectTotals(page, '$4,333', '$2,444', '$1,889');
+  await expectTotals(page, '$4,333', '$2,444', '$1,890');
 });
 
 test('two open tabs stay in step', async ({ page, context }) => {
@@ -48,7 +48,7 @@ test('several budgets', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete Rent' }).click();
   await expectTotals(page, '$4,333', '$544', '$3,790');
   await page.getByLabel('Budget', { exact: true }).selectOption('My budget');
-  await expectTotals(page, '$4,333', '$2,344', '$1,989');
+  await expectTotals(page, '$4,333', '$2,344', '$1,990');
 });
 
 test('keyboard only: add an expense and delete it', async ({ page, browserName }) => {

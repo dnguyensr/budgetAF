@@ -31,7 +31,7 @@ test('a budget moves to another browser unchanged', async ({ page, browser, brow
     })),
   );
   await other.getByRole('button', { name: 'Add to my budgets' }).click();
-  await expectTotals(other, '$4,333', '$2,344', '$1,989');
+  await expectTotals(other, '$4,333', '$2,344', '$1,990');
   await elsewhere.close();
 });
 
@@ -81,7 +81,7 @@ test('a bad file changes nothing', async ({ page }) => {
   await expect(page.getByText(/effectiveAF card backup/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add to my budgets' })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await expectTotals(page, '$4,333', '$2,344', '$1,989');
+  await expectTotals(page, '$4,333', '$2,344', '$1,990');
 });
 
 test("starting over leaves effectiveAF's data alone", async ({ page }) => {

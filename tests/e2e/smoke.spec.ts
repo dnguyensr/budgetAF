@@ -39,6 +39,25 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
     expect(await seriousViolations(page)).toEqual([]);
   });
+
+  // Separate tests, because axe is slow in WebKit.
+  test(`accessibility (axe): charts, ${colorScheme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await fillBudget(page);
+    await page.getByText('Charts', { exact: true }).click();
+    expect(await seriousViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: /Show Housing/ }).click();
+    expect(await seriousViolations(page)).toEqual([]);
+  });
+
+  test(`accessibility (axe): pay stub, ${colorScheme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await fillBudget(page);
+    await page.getByRole('button', { name: 'Edit Pay' }).click();
+    await page.getByText('Paycheck details (optional)').click();
+    await page.getByRole('button', { name: 'Enter a full pay stub instead' }).click();
+    expect(await seriousViolations(page)).toEqual([]);
+  });
 }
 
 test('no horizontal page scrolling at phone width', async ({ page }) => {

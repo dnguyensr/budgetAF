@@ -4,10 +4,10 @@
  * from submitted forms and buttons, not from typing.
  */
 import { computed, signal } from '@preact/signals';
-import { categoriesFor, type Category } from '../core/categories';
+import { categoriesIn, sectionOf, type Category } from '../core/categories';
 import { localToday } from '../core/dates';
 import { periodStart } from '../core/scope';
-import type { Budget, Item, Kind } from '../core/types';
+import type { Budget, Item } from '../core/types';
 import {
   emptyState,
   MAX_BUDGETS,
@@ -25,6 +25,7 @@ export interface StoreOptions {
 }
 
 export type NewItem = Omit<Item, 'id'>;
+export type NewCategory = Omit<Category, 'id' | 'kind'>;
 
 /** Trims, collapses spaces and cuts to the longest name we save. */
 export function cleanName(text: string): string {
@@ -36,8 +37,11 @@ function withSuffix(name: string, suffix: string): string {
   return name.slice(0, MAX_NAME - suffix.length).trim() + suffix;
 }
 
-function findByName(kind: Kind, name: string, custom: readonly Category[]) {
-  return categoriesFor(kind, custom).find((c) => c.name.toLowerCase() === name.toLowerCase());
+/** A category that already does the same job under the same name. */
+function findSame(category: Omit<Category, 'id'>, custom: readonly Category[]) {
+  const name = category.name.toLowerCase();
+  const candidates = categoriesIn(sectionOf({ ...category, id: '' }), custom);
+  return candidates.find((c) => c.name.toLowerCase() === name);
 }
 
 export function createStore({
@@ -119,14 +123,14 @@ export function createStore({
     },
 
     /** Adds an item, or replaces the one with `id`. `newCategory` files it under a new name. */
-    saveItem(budgetId: string, item: NewItem, id?: string, newCategory?: string) {
+    saveItem(budgetId: string, item: NewItem, id?: string, newCategory?: NewCategory) {
       let { categories } = state.value;
       let { categoryId } = item;
       if (newCategory !== undefined) {
-        const name = cleanName(newCategory);
-        const existing = findByName(item.kind, name, categories);
+        const wanted = { ...newCategory, name: cleanName(newCategory.name), kind: item.kind };
+        const existing = findSame(wanted, categories);
         categoryId = existing?.id ?? randomId();
-        if (!existing) categories = [...categories, { id: categoryId, name, kind: item.kind }];
+        if (!existing) categories = [...categories, { ...wanted, id: categoryId }];
       }
       const saved: Item = { ...item, categoryId, id: id ?? randomId() };
       const budgets = state.value.budgets.map((b) => {
@@ -161,7 +165,7 @@ export function createStore({
       const merged = [...categories];
       const newIds = new Map<string, string>();
       for (const category of imported.categories) {
-        const existing = findByName(category.kind, category.name, merged);
+        const existing = findSame(category, merged);
         const id = existing?.id ?? randomId();
         if (!existing) merged.push({ ...category, id });
         newIds.set(category.id, id);

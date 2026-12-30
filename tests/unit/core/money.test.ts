@@ -53,3 +53,13 @@ describe('formatting', () => {
     expect(() => formatExact(value)).toThrow(RangeError);
   });
 });
+
+it('rounds an exact half the same way, however it was added up', () => {
+  const pay = (200000 * 26) / 12;
+  const groceries = (12550 * 52) / 12;
+  // Exactly $1,989.50.
+  expect(formatDollars(pay - 180000 - groceries)).toBe('$1,990');
+  expect(formatDollars(pay - (180000 + groceries))).toBe('$1,990');
+  expect(formatDollars(198949.99999999997)).toBe('$1,990');
+  expect(formatDollars(198949)).toBe('$1,989');
+});

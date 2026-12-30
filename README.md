@@ -10,6 +10,9 @@ A private monthly budget that runs entirely in your browser.
 
 - Add take-home income and expenses, each on its own schedule: weekly, every 2 weeks, twice a month, monthly, yearly, any number of weeks or months, or one time.
 - See what it averages out to per week, per month and per year, and what's left over.
+- Count savings and investments as money kept, not spent.
+- Optionally add what comes out of a paycheck before payday: retirement, an employer match, or a full pay stub. The app never calculates taxes.
+- See where the money goes in a pie chart you can open category by category, and in a flow chart from income to spending, savings and what's left.
 - Group items by category, including your own. Pause items, set an end date, and undo deletions.
 - Keep several budgets, and duplicate one to try out a change.
 - Back up everything to a file, or export one budget, and import it in another browser. Export averages or dated payments to a spreadsheet (CSV).

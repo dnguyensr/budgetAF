@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { findCategory, type Category } from '../core/categories';
+import { findCategory, type Category, type Section } from '../core/categories';
 import { describeSchedule, formatDate } from '../core/describe';
 import { formatDollars, formatExact } from '../core/money';
 import { amountOn, scheduleStart } from '../core/occurrences';
 import { itemStatus, type ItemStatus, type Period } from '../core/snapshot';
-import type { DateRange, IsoDate, Item, Kind } from '../core/types';
+import type { DateRange, IsoDate, Item, Paycheck } from '../core/types';
 
 interface Props {
-  kind: Kind;
+  section: Section;
   items: Item[];
   customCategories: readonly Category[];
   average: (item: Item) => number;
@@ -30,15 +30,41 @@ const NOT_COUNTED: Record<Exclude<ItemStatus, 'active'>, string> = {
   later: "Starts after this budget's dates",
 };
 
-/** Income or expenses, grouped by category, with each group's average. */
+const TEXT: Record<Section, { title: string; add: string; empty: string }> = {
+  income: {
+    title: 'Income',
+    add: 'Add income',
+    empty: 'Add your take-home pay: what reaches your account after taxes.',
+  },
+  spending: {
+    title: 'Spending',
+    add: 'Add an expense',
+    empty: 'Add rent, groceries, subscriptions, or anything else you pay for.',
+  },
+  saved: {
+    title: 'Savings and investments',
+    add: 'Add savings',
+    empty: 'Add what you set aside from your take-home pay. It counts as money kept, not spent.',
+  },
+};
+
+function describePaycheck({ deductions, match }: Paycheck): string {
+  const taken = deductions.reduce((sum, d) => sum + d.amount, 0);
+  const parts = [
+    taken > 0 && `${formatExact(taken)} taken out before payday`,
+    match && `${formatExact(match)} employer match`,
+  ];
+  return `Plus ${parts.filter(Boolean).join(' and ')}`;
+}
+
+/** One section of the budget, grouped by category, with each group's average. */
 export function ItemList(props: Props) {
-  const { kind, items, customCategories, average, period, full, onAdd } = props;
-  const title = kind === 'income' ? 'Income' : 'Expenses';
-  const add = kind === 'income' ? 'Add income' : 'Add an expense';
+  const { section, items, customCategories, average, period, full, onAdd } = props;
+  const { title, add, empty } = TEXT[section];
 
   const groups = new Map<string, { category: Category; items: Item[] }>();
   for (const item of items) {
-    const category = findCategory(item.categoryId, kind, customCategories);
+    const category = findCategory(item.categoryId, item.kind, customCategories);
     const group = groups.get(category.id) ?? { category, items: [] };
     group.items.push(item);
     groups.set(category.id, group);
@@ -55,13 +81,7 @@ export function ItemList(props: Props) {
           {add}
         </button>
       </div>
-      {items.length === 0 && (
-        <p class="hint">
-          {kind === 'income'
-            ? 'Add your take-home pay: what reaches your account after taxes.'
-            : 'Add rent, groceries, subscriptions, or anything else you pay for.'}
-        </p>
-      )}
+      {items.length === 0 && <p class="hint">{empty}</p>}
       {sorted.map(({ category, items: rows, total }) => (
         <div key={category.id} class="group">
           <h4>
@@ -103,6 +123,7 @@ function Row({
           {amount} {describeSchedule(item.schedule)}
           {item.end && `, until ${formatDate(item.end)}`}
         </span>
+        {item.paycheck && <span class="hint">{describePaycheck(item.paycheck)}</span>}
         {item.note && <span class="hint">{item.note}</span>}
       </div>
       {status === 'active' ? (

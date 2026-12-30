@@ -46,6 +46,29 @@ export type Schedule = OnceSchedule | EverySchedule | SemiMonthlySchedule;
 
 export type Kind = 'income' | 'expense';
 
+/**
+ * Where money taken out of a paycheck goes. "Pre" and "post" (tax) are for the user's own
+ * records: a pay stub's tax amounts already reflect the difference, so totals ignore it.
+ */
+export type DeductionType =
+  'tax' | 'retirement-pre' | 'retirement-post' | 'hsa' | 'other-pre' | 'other-post';
+
+export interface Deduction {
+  name: string;
+  type: DeductionType;
+  amount: Cents;
+}
+
+/**
+ * What happens to a paycheck before it arrives. The item's own amount is always the take-home
+ * pay, so gross pay is that plus the deductions.
+ */
+export interface Paycheck {
+  deductions: Deduction[];
+  /** Added by the employer on top of gross pay. */
+  match?: Cents;
+}
+
 export interface Item {
   id: string;
   name: string;
@@ -57,6 +80,8 @@ export interface Item {
   end?: IsoDate;
   paused?: boolean;
   note?: string;
+  /** Only for income. */
+  paycheck?: Paycheck;
 }
 
 export interface Scope {
